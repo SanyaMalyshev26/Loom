@@ -316,3 +316,36 @@ a, a:hover { color: var(--loom-accent); }
     font-weight: 650;
     font-variant-numeric: tabular-nums;
 }
+.loom-checkout-notice {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 0 0 2rem;
+    padding: 1.15rem 1.35rem;
+    border: 1px solid rgba(205, 190, 157, .55);
+    border-left: 3px solid #cdbd9d;
+    background: #151412;
+    color: #f3eee5;
+    letter-spacing: .02em;
+}
+
+.loom-checkout-notice__mark {
+    display: grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 1px solid #cdbd9d;
+    border-radius: 50%;
+    color: #cdbd9d;
+    font-size: 1.1rem;
+}
+
+.loom-checkout-notice strong,
+.loom-checkout-notice small {
+    display: block;
+}
+
+.loom-checkout-notice small {
+    margin-top: .2rem;
+    color: #b9b0a4;
+}

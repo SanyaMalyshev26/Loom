@@ -9,6 +9,11 @@
     @Html.AntiForgeryToken()
     <h2 class="mb-4">Корзина</h2>
 
+    <div id="checkoutNotice" class="loom-checkout-notice d-none" role="status" aria-live="polite">
+        <span class="loom-checkout-notice__mark">✓</span>
+        <span><strong>Ваш заказ успешно оформлен</strong><small id="checkoutNoticeOrder"></small></span>
+    </div>
+
     <!-- Пустая корзина -->
     <div id="emptyCart" class="text-center py-5 d-none">
         <p class="fs-4">🛒 Ваша корзина пуста</p>

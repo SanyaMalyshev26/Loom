@@ -164,11 +164,25 @@ document.getElementById('checkoutBtn').addEventListener('click', async () => {
     }
 
     const result = await response.json();
-    alert('Заказ #' + result.orderId + ' оформлен!');
+    sessionStorage.setItem('loomCheckoutNotice', JSON.stringify({ orderId: result.orderId }));
     window.cart = [];
     saveCart();
-    renderCart();
+    window.location.reload();
 });
 
 // Старт
+const checkoutNotice = sessionStorage.getItem('loomCheckoutNotice');
+if (checkoutNotice) {
+    try {
+        const notice = JSON.parse(checkoutNotice);
+        const noticeElement = document.getElementById('checkoutNotice');
+        const orderElement = document.getElementById('checkoutNoticeOrder');
+        if (noticeElement) {
+            noticeElement.classList.remove('d-none');
+            if (orderElement && notice.orderId) orderElement.textContent = `Заказ №${notice.orderId}`;
+        }
+    } finally {
+        sessionStorage.removeItem('loomCheckoutNotice');
+    }
+}
 renderCart();
