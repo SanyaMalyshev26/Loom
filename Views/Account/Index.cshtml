@@ -99,7 +99,7 @@
                 @if (orders.Count == 0)
                 {
                     <p class="account-muted">У вас пока нет заказов.</p>
-                    <a class="account-link" href="/#catalog">Перейти в каталог</a>
+                    <a class="account-link" href="/?catalog=true#catalog">Перейти в каталог</a>
                 }
                 @foreach (var order in orders)
                 {
@@ -132,7 +132,7 @@
                             <p class="account-muted">Доставка · @order.ShippingAddressTitle, г. @order.ShippingCity, @order.ShippingStreet</p>
                         }
                         <p class="account-muted">@order.PaymentMethod · @order.PaymentStatus</p>
-                        <p class="account-total">Итого <strong>@order.Total.ToString("C0", culture)</strong></p>
+                        <p class="account-total">Итого <strong>@order.Total.ToString("C", culture)</strong></p>
                         @if (order.History.Count > 0)
                         {
                             <details class="account-history">
@@ -208,7 +208,7 @@
                 @if (subscriptions.Count == 0)
                 {
                     <p class="account-muted">Подписок пока нет. На странице товара можно подписаться на отсутствующий размер.</p>
-                    <a class="account-link" href="/#catalog">Перейти в каталог</a>
+                    <a class="account-link" href="/?catalog=true#catalog">Перейти в каталог</a>
                 }
                 @foreach (var notification in subscriptions)
                 {

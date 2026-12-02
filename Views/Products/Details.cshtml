@@ -6,10 +6,10 @@
     ViewData["Title"] = Model.Name;
     var currencyCulture = CultureInfo.GetCultureInfo(Configuration["Store:Culture"] ?? "ru-RU");
     var illustration = ProductArtwork.GetIllustration(Model);
-    var availableStock = Model.Variants.Where(variant => variant.IsActive).Sum(variant => variant.Stock);
-    var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
-    var sizes = new[] { "XS", "S", "M", "L", "XL" }
-        .Union(Model.Variants.Where(v => v.IsActive).Select(v => v.Size), StringComparer.OrdinalIgnoreCase);
+    var variants = Model.Variants.Where(variant => variant.IsActive).ToList();
+    var colors = variants.Select(variant => variant.Color)
+        .DistinctBy(color => color.ToUpperInvariant().Replace('Ё', 'Е'));
+    var sizes = variants.Select(variant => variant.Size).Distinct(StringComparer.OrdinalIgnoreCase);
 }
 
 <main class="container my-5">
@@ -50,11 +50,10 @@
             <p class="text-muted mb-3">@Model.Rating.ToString("0.##", currencyCulture) ★</p>
             <p class="fs-3 fw-bold">@Model.Price.ToString("C", currencyCulture)</p>
 
-            <p class="product-description text-muted mb-4">
-                @(!string.IsNullOrWhiteSpace(Model.Description)
-                    ? Model.Description
-                    : "Состав: 100% хлопок. Базовый крой для повседневного гардероба.")
-            </p>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <p class="product-description text-muted mb-4">@Model.Description</p>
+            }
 
             <span class="form-label fw-semibold d-block">Цвет</span>
             <div class="color-options mb-3" role="group" aria-label="Выберите цвет">
@@ -68,7 +67,7 @@
                         "серый" => "#858585",
                         _ => "#c8b89a"
                     };
-                    <button type="button" class="color-swatch" style="--swatch:@colorCode" data-color="@color" aria-label="@color" title="@color"></button>
+                    <button type="button" class="color-swatch" style="--swatch:@colorCode" data-color="@color" aria-label="@color" aria-pressed="false" title="@color"></button>
                 }
             </div>
 
@@ -81,11 +80,11 @@
                 }
             </select>
 
-            @if (Model.Variants.Count > 0)
+            @if (variants.Count > 0)
             {
                 <select class="variant-select d-none" aria-hidden="true" tabindex="-1">
                     <option value="">Выберите вариант</option>
-                    @foreach (var variant in Model.Variants.Where(item => item.IsActive).OrderBy(item => item.Size).ThenBy(item => item.Color))
+                    @foreach (var variant in variants.OrderBy(item => item.Size).ThenBy(item => item.Color))
                     {
                         <option value="@variant.Id" data-stock="@variant.Stock" data-size="@variant.Size" data-color="@variant.Color" disabled="@(variant.Stock == 0)">
                             @variant.Size · @variant.Color
@@ -93,6 +92,8 @@
                     }
                 </select>
             }
+            <p class="variant-status small text-muted mb-2" role="status">@(
+                variants.Any(variant => variant.Stock > 0) ? "" : "Товар пока недоступен для заказа.")</p>
 
             <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
                 <div class="qty-selector">
@@ -105,7 +106,7 @@
                 </div>
 
                 <button class="btn btn-primary btn-lg flex-grow-1 add-to-cart"
-                        disabled="@(Model.Variants.Count == 0 || availableStock == 0)"
+                        disabled
                         data-id="@Model.Id"
                         data-name="@Model.Name"
                         data-price="@Model.Price.ToString(CultureInfo.InvariantCulture)">

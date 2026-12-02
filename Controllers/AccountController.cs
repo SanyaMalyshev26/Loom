@@ -33,20 +33,26 @@ public class AccountController : Controller
     public async Task<IActionResult> Index()
     {
         var user = await _userManager.GetUserAsync(User);
+        if (user == null)
+        {
+            await _signInManager.SignOutAsync();
+            return RedirectToAction(nameof(Login));
+        }
+
         ViewBag.Orders = await _db.Orders
-            .Where(o => o.UserId == user!.Id && o.Status != OrderStatuses.Cancelled)
+            .Where(o => o.UserId == user.Id && o.Status != OrderStatuses.Cancelled)
             .Include(order => order.Items)
                 .ThenInclude(item => item.Product)
             .Include(order => order.History.OrderBy(entry => entry.CreatedAt).ThenBy(entry => entry.Id))
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
         ViewBag.Addresses = await _db.Addresses
-            .Where(a => a.UserId == user!.Id)
+            .Where(a => a.UserId == user.Id)
             .OrderByDescending(a => a.IsDefault)
             .ThenBy(a => a.Id)
             .ToListAsync();
         ViewBag.StockNotifications = await _db.StockNotifications
-            .Where(notification => notification.UserId == user!.Id)
+            .Where(notification => notification.UserId == user.Id)
             .Include(notification => notification.Product)
                 .ThenInclude(product => product!.Variants.Where(variant => variant.IsActive))
             .OrderByDescending(notification => notification.NotifiedAt)
@@ -56,11 +62,24 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Register() => View();
+    public IActionResult Register(string? returnUrl = null)
+    {
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        return View();
+    }
+
+    [HttpGet]
+    public IActionResult AccessDenied()
+    {
+        Response.StatusCode = StatusCodes.Status403Forbidden;
+        return View();
+    }
 
     [HttpPost]
-    public async Task<IActionResult> Register(RegisterViewModel model)
+    public async Task<IActionResult> Register(RegisterViewModel model, string? returnUrl = null)
     {
+        returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        ViewData["ReturnUrl"] = returnUrl;
         model.FirstName = model.FirstName?.Trim() ?? "";
         model.LastName = model.LastName?.Trim() ?? "";
         model.Email = model.Email?.Trim() ?? "";
@@ -82,7 +101,7 @@ public class AccountController : Controller
 
         var result = await _userManager.CreateAsync(user, model.Password);
         if (result.Succeeded)
-            return RedirectToAction(nameof(Login));
+            return RedirectToAction(nameof(Login), new { returnUrl });
 
         foreach (var error in result.Errors)
             ModelState.AddModelError("", error.Description);
@@ -101,10 +120,10 @@ public class AccountController : Controller
     public async Task<IActionResult> Login(LoginViewModel model, [FromServices] LoginCodeDelivery delivery,
         [FromServices] LoginCodes codes, string? returnUrl = null)
     {
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         if (!ModelState.IsValid)
             return View(model);
 
-        ViewData["ReturnUrl"] = returnUrl;
         codes.Remove(Request.Cookies[LoginCodes.CookieName]);
         var user = await _userManager.FindByNameAsync(model.Email.Trim());
         if (user?.Email is not { } email ||

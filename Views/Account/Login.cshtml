@@ -30,6 +30,6 @@
 
         <button type="submit" class="btn btn-primary w-100">Войти</button>
         <p class="mt-3 text-center"><a asp-controller="Password" asp-action="Forgot">Забыли пароль?</a></p>
-        <p class="text-center">Нет аккаунта? <a asp-action="Register">Зарегистрироваться</a></p>
+        <p class="text-center">Нет аккаунта? <a asp-action="Register" asp-route-returnUrl="@ViewData["ReturnUrl"]">Зарегистрироваться</a></p>
     </form>
 </main>

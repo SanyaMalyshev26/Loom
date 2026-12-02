@@ -1,17 +1,17 @@
-// Берём корзину из localStorage (её туда пишет script.js с главной)
-window.cart = JSON.parse(localStorage.getItem('cart') || '[]')
-    .filter(item => Number.isInteger(Number(item.variantId)) && Number(item.qty) > 0);
-localStorage.setItem('cart', JSON.stringify(window.cart));
-
+// script.js загружает корзину из localStorage на всех страницах.
 const tbody = document.getElementById('cartTableBody');
 const emptyBlock = document.getElementById('emptyCart');
 const contentBlock = document.getElementById('cartContent');
+const checkoutButton = document.getElementById('checkoutBtn');
+const checkoutError = document.getElementById('checkoutError');
+const addressSelect = document.getElementById('deliveryAddressId');
 const currencyContainer = document.querySelector('[data-currency-code]');
 const currencyFormatter = new Intl.NumberFormat(currencyContainer.dataset.currencyCulture, {
     style: 'currency',
-    currency: currencyContainer.dataset.currencyCode,
-    maximumFractionDigits: 0
+    currency: currencyContainer.dataset.currencyCode
 });
+const checkoutRequestStorageKey = 'loomPendingCheckout';
+let checkoutPending = false;
 
 // Сохранение и обновление счётчика в шапке
 function saveCart() {
@@ -53,7 +53,7 @@ function renderCart() {
                     <button class="btn btn-outline-secondary btn-minus" data-index="${index}">−</button>
                     <span class="cart-quantity" aria-label="Количество: ${item.qty}">${item.qty}</span>
                     <button class="btn btn-outline-secondary btn-plus" data-index="${index}"
-                            ${item.qty >= item.stock ? 'disabled' : ''}>+</button>
+                            ${item.qty >= Math.min(item.stock, 99) ? 'disabled' : ''}>+</button>
                 </div>
             </td>
             <td class="text-end">${formatPrice(item.price)}</td>
@@ -85,7 +85,7 @@ function attachRowEvents() {
     document.querySelectorAll('.btn-plus').forEach(btn => {
         btn.addEventListener('click', () => {
             const i = parseInt(btn.dataset.index);
-            if (window.cart[i].qty >= window.cart[i].stock) return;
+            if (window.cart[i].qty >= Math.min(window.cart[i].stock, 99)) return;
             window.cart[i].qty++;
             saveCart();
             renderCart();
@@ -117,7 +117,7 @@ function attachRowEvents() {
 
 // Подсчёт итогов
 function updateTotals() {
-    const totalItems = window.cart.reduce((sum, i) => sum + i.qty, 0);
+    const totalItems = window.cart.reduce((sum, i) => sum + Number(i.qty), 0);
     const subtotal = window.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
     document.getElementById('totalItems').textContent = totalItems;
@@ -125,64 +125,91 @@ function updateTotals() {
     document.getElementById('grandTotal').textContent = formatPrice(subtotal);
 }
 
-// Оформление заказа
-document.getElementById('checkoutBtn').addEventListener('click', async () => {
-    if (window.cart.length === 0) return;
+function getStoredObject(key) {
+    try {
+        return JSON.parse(sessionStorage.getItem(key));
+    } catch {
+        return null;
+    }
+}
 
-    const lines = window.cart.map(item => ({ variantId: Number(item.variantId), qty: item.qty }));
-    const addressSelect = document.getElementById('deliveryAddressId');
+function idempotencyKeyFor(body) {
+    const previous = getStoredObject(checkoutRequestStorageKey);
+    if (previous?.body === body && typeof previous.key === 'string') return previous.key;
 
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        byte => byte.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem(checkoutRequestStorageKey, JSON.stringify({ body, key }));
+    return key;
+}
+
+function showCheckoutError(message) {
+    checkoutError.textContent = message;
+    checkoutError.classList.toggle('d-none', !message);
+}
+
+checkoutButton.addEventListener('click', async () => {
+    if (checkoutPending || window.cart.length === 0) return;
+
+    const lines = window.cart.map(item => ({ variantId: Number(item.variantId), qty: Number(item.qty) }));
+    lines.sort((first, second) => first.variantId - second.variantId);
+    const body = JSON.stringify({ addressId: Number(addressSelect?.value ?? 0), lines });
     const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    const controls = [checkoutButton, addressSelect, ...tbody.querySelectorAll('button')]
+        .filter(control => control && !control.disabled);
+    checkoutPending = true;
+    controls.forEach(control => { control.disabled = true; });
+    showCheckoutError('');
 
-    const response = await fetch('/Orders/Create', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'RequestVerificationToken': token
-        },
-        body: JSON.stringify({
-            addressId: addressSelect ? Number(addressSelect.value) : 0,
-            lines
-        })
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    let navigating = false;
+    try {
+        const response = await fetch('/Orders/Create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': token,
+                'Idempotency-Key': idempotencyKeyFor(body)
+            },
+            body,
+            signal: controller.signal
+        });
 
-    if (response.status === 401) {
-        window.location.href = '/Account/Login?returnUrl=/Cart';
-        return;
-    }
-    if (!response.ok) {
-        if (response.status === 409) {
-            const problem = await response.json();
-            alert(problem.message || 'Вариант товара закончился. Обновите корзину и попробуйте снова.');
-        } else if (response.status === 400) {
-            const problem = await response.json();
-            alert(problem.message || 'Проверьте адрес доставки и попробуйте снова.');
-        } else {
-            alert('Не удалось оформить заказ');
+        if (response.status === 401) {
+            navigating = true;
+            window.location.href = '/Account/Login?returnUrl=%2FCart';
+            return;
         }
-        return;
-    }
 
-    const result = await response.json();
-    sessionStorage.setItem('loomCheckoutNotice', JSON.stringify({ orderId: result.orderId }));
-    window.cart = [];
-    saveCart();
-    window.location.reload();
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !Number.isInteger(result?.orderId)) {
+            showCheckoutError(result?.message || 'Не удалось оформить заказ. Проверьте данные и попробуйте снова.');
+            return;
+        }
+
+        sessionStorage.setItem('loomCheckoutNotice', JSON.stringify({ orderId: result.orderId }));
+        window.cart = [];
+        saveCart();
+        sessionStorage.removeItem(checkoutRequestStorageKey);
+        navigating = true;
+        window.location.reload();
+    } catch {
+        showCheckoutError('Связь с магазином прервалась. Попробуйте оформить заказ ещё раз.');
+    } finally {
+        clearTimeout(timeout);
+        if (!navigating) {
+            checkoutPending = false;
+            controls.forEach(control => { control.disabled = false; });
+        }
+    }
 });
 
 // Старт
-const checkoutNotice = sessionStorage.getItem('loomCheckoutNotice');
-if (checkoutNotice) {
-    try {
-        const notice = JSON.parse(checkoutNotice);
-        const noticeElement = document.getElementById('checkoutNotice');
-        const orderElement = document.getElementById('checkoutNoticeOrder');
-        if (noticeElement) {
-            noticeElement.classList.remove('d-none');
-            if (orderElement && notice.orderId) orderElement.textContent = `Заказ №${notice.orderId}`;
-        }
-    } finally {
-        sessionStorage.removeItem('loomCheckoutNotice');
-    }
+const checkoutNotice = getStoredObject('loomCheckoutNotice');
+if (Number.isInteger(checkoutNotice?.orderId)) {
+    document.getElementById('checkoutNotice').classList.remove('d-none');
+    document.getElementById('checkoutNoticeOrder').textContent = `Заказ №${checkoutNotice.orderId}`;
 }
+sessionStorage.removeItem('loomCheckoutNotice');
 renderCart();

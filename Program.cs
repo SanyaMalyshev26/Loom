@@ -103,7 +103,7 @@ if (resetAdminPassword)
     return;
 }
 
-// Создаём роль Admin, назначаем её пользователю из настроек и наполняем каталог товаров
+// Создаём роль Admin и назначаем её пользователю из настроек.
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -124,8 +124,22 @@ using (var scope = app.Services.CreateScope())
             await userManager.AddToRoleAsync(admin, "Admin");
     }
 
-    if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup") &&
-        await db.Products.CountAsync() <= 4)
+    if (app.Configuration.GetValue<bool>("Database:SeedDemoCatalog"))
+        await SeedDemoCatalogAsync(db);
+}
+
+static async Task SeedDemoCatalogAsync(ApplicationDbContext db)
+{
+    await using var transaction = await db.Database.BeginTransactionAsync();
+    var products = await db.Products.AsNoTracking()
+        .OrderBy(product => product.Id)
+        .Select(product => new { product.Id, product.Name })
+        .ToListAsync();
+    var migrationProducts = new[] { (1, "Джинсы"), (2, "Куртка"), (3, "Футболка"), (4, "Свитер") };
+    if (products.Select(product => (product.Id, product.Name)).SequenceEqual(migrationProducts) &&
+        !await db.ProductVariants.AnyAsync() &&
+        !await db.ProductSizeGuides.AnyAsync() &&
+        !await db.Orders.AnyAsync())
     {
         var catalogSeeds = new List<Product>
         {
@@ -176,37 +190,31 @@ using (var scope = app.Services.CreateScope())
         db.Products.AddRange(catalogSeeds);
         await db.SaveChangesAsync();
 
-        var allProducts = catalogSeeds;
         var sizes = new[] { "XS", "S", "M", "L", "XL" };
         var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
 
-        foreach (var prod in allProducts)
+        foreach (var product in catalogSeeds)
         {
-            if (string.IsNullOrWhiteSpace(prod.Description))
-                prod.Description = "Состав: 100% хлопок. Базовая модель коллекции Loom.";
-
-            if (prod.Variants.Count == 0)
+            foreach (var size in sizes)
             {
-                foreach (var s in sizes)
+                foreach (var color in colors)
                 {
-                    foreach (var c in colors)
+                    db.ProductVariants.Add(new ProductVariant
                     {
-                        db.ProductVariants.Add(new ProductVariant
-                        {
-                            ProductId = prod.Id,
-                            Sku = $"LM-{prod.Id}-{s}-{c[..2].ToUpperInvariant()}",
-                            Size = s,
-                            Color = c,
-                            Stock = 10,
-                            IsActive = true
-                        });
-                    }
+                        ProductId = product.Id,
+                        Sku = $"LM-{product.Id}-{size}-{color[..2].ToUpperInvariant()}",
+                        Size = size,
+                        Color = color,
+                        Stock = 10
+                    });
                 }
             }
         }
 
         await db.SaveChangesAsync();
     }
+
+    await transaction.CommitAsync();
 }
 
 // Configure the HTTP request pipeline.

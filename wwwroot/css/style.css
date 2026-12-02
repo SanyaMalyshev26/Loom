@@ -17,7 +17,7 @@ body {
 
 a, a:hover { color: var(--loom-accent); }
 :focus-visible { outline: 2px solid var(--loom-accent); outline-offset: 3px; }
-#catalog { scroll-margin-top: 5rem; }
+#catalog, #collection { scroll-margin-top: 5rem; }
 
 .store-header {
     position: sticky;

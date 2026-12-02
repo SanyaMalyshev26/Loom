@@ -47,7 +47,7 @@
                         <td>@variant.Sku</td>
                         <td>@variant.Size</td>
                         <td>@variant.Color</td>
-                        <td>@Model.Price.ToString("C0", currencyCulture)</td>
+                        <td>@Model.Price.ToString("C", currencyCulture)</td>
                         <td>
                             <form method="post" action="/Admin/Products/@Model.Id/Variants/@variant.Id/Update"
                                   asp-antiforgery="true" class="d-flex align-items-center gap-2">

@@ -32,22 +32,28 @@ document.querySelectorAll('.size-recommendation-form').forEach((form) => {
                 return;
             }
 
-            const variantSelect = form.closest('.product-card')?.querySelector('.variant-select');
+            const card = form.closest('.product-card');
+            const variantSelect = card?.querySelector('.variant-select');
+            let selectionText = '';
             if (variantSelect) {
-                const matchingVariant = Array.from(variantSelect.options).find((option) =>
+                const matchingVariants = Array.from(variantSelect.options).filter((option) =>
                     option.dataset.size?.toUpperCase() === data.recommendedSize.toUpperCase() &&
                     !option.disabled
                 );
+                const matchingVariant = matchingVariants.find(option =>
+                    normalizeColor(option.dataset.color) === normalizeColor(card.dataset.selectedColor)) ??
+                    matchingVariants[0];
                 if (matchingVariant) {
                     variantSelect.value = matchingVariant.value;
                     variantSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    selectionText = ' Выбран доступный вариант; при необходимости измените цвет.';
                 }
             }
 
             const options = data.matchingSizes
                 .map((item) => `${item.size} (${item.availableStock} шт.)`)
                 .join(', ');
-            result.textContent = `Рекомендуем ${data.recommendedSize}. В наличии: ${data.availableStock}. Подходящие размеры: ${options}. Выбран доступный вариант; при необходимости измените цвет. ${data.message}`;
+            result.textContent = `Рекомендуем ${data.recommendedSize}. В наличии: ${data.availableStock}. Подходящие размеры: ${options}.${selectionText} ${data.message}`;
         } catch (error) {
             result.textContent = error.message || 'Сервис подбора временно недоступен.';
         }

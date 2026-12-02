@@ -1,7 +1,28 @@
 // Корзина, выбор цвета, размера и количества товара.
-window.cart = JSON.parse(localStorage.getItem('cart') || '[]')
-    .filter(item => Number.isInteger(Number(item.variantId)) && Number(item.qty) > 0);
-localStorage.setItem('cart', JSON.stringify(window.cart));
+const maxQuantityPerOrderLine = 99;
+
+function readCart() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('cart') || '[]');
+        if (!Array.isArray(saved)) return [];
+
+        return saved.filter(item => item &&
+            Number.isInteger(Number(item.variantId)) && Number(item.variantId) > 0 &&
+            Number.isInteger(Number(item.qty)) && Number(item.qty) > 0 &&
+            Number.isFinite(Number(item.price)) && Number(item.price) >= 0)
+            .map(item => ({
+                ...item,
+                variantId: Number(item.variantId),
+                qty: Math.min(maxQuantityPerOrderLine, Number(item.qty)),
+                price: Number(item.price),
+                stock: Math.max(Number(item.qty), Number(item.stock) || 0)
+            }));
+    } catch {
+        return [];
+    }
+}
+
+window.cart = readCart();
 
 function normalizeColor(value) {
     return String(value ?? '')
@@ -16,12 +37,22 @@ function updateCartBadge() {
     badge.textContent = window.cart.reduce((sum, item) => sum + Number(item.qty || 0), 0);
 }
 
+function markSelectedColor(card, color) {
+    card.dataset.selectedColor = color;
+    card.querySelectorAll('.color-swatch').forEach(swatch => {
+        const selected = normalizeColor(swatch.dataset.color) === normalizeColor(color);
+        swatch.classList.toggle('selected', selected);
+        swatch.setAttribute('aria-pressed', String(selected));
+    });
+}
+
 function syncVariant(card) {
     const color = normalizeColor(card.dataset.selectedColor);
     const size = (card.querySelector('.size-select')?.value || '').trim().toUpperCase();
     const variantSelect = card.querySelector('.variant-select');
     const button = card.querySelector('.add-to-cart');
     const qtyInput = card.querySelector('.qty-input');
+    const status = card.querySelector('.variant-status');
     if (!variantSelect || !button) return;
 
     const match = [...variantSelect.options].find(option =>
@@ -33,9 +64,15 @@ function syncVariant(card) {
 
     variantSelect.value = match ? match.value : '';
     button.disabled = !match;
+    if (status) {
+        status.textContent = match ? `В наличии: ${match.dataset.stock} шт.` :
+            (color && size ? 'Нет в наличии в выбранном размере и цвете.' :
+                ([...variantSelect.options].some(option => option.value && !option.disabled)
+                    ? '' : 'Товар пока недоступен для заказа.'));
+    }
 
-    if (qtyInput && match) {
-        const maxStock = Number(match.dataset.stock) || 1;
+    if (qtyInput) {
+        const maxStock = match ? Math.min(Number(match.dataset.stock), maxQuantityPerOrderLine) : 1;
         qtyInput.max = String(maxStock);
         if (Number(qtyInput.value) > maxStock) {
             qtyInput.value = String(maxStock);
@@ -46,14 +83,27 @@ function syncVariant(card) {
 document.querySelectorAll('.product-card').forEach(card => {
     card.querySelectorAll('.color-swatch').forEach(swatch => {
         swatch.addEventListener('click', () => {
-            card.dataset.selectedColor = swatch.dataset.color;
-            card.querySelectorAll('.color-swatch').forEach(item =>
-                item.classList.toggle('selected', item === swatch));
+            markSelectedColor(card, swatch.dataset.color);
             syncVariant(card);
         });
     });
 
-    card.querySelector('.size-select')?.addEventListener('change', () => syncVariant(card));
+    const sizeSelect = card.querySelector('.size-select');
+    const variantSelect = card.querySelector('.variant-select');
+    sizeSelect?.addEventListener('change', () => syncVariant(card));
+    variantSelect?.addEventListener('change', () => {
+        const variant = variantSelect.selectedOptions[0];
+        if (!variant?.value || !sizeSelect) return;
+
+        const size = [...sizeSelect.options].find(option =>
+            option.value.toUpperCase() === variant.dataset.size?.toUpperCase());
+        if (!size) return;
+
+        sizeSelect.value = size.value;
+        markSelectedColor(card, variant.dataset.color);
+        syncVariant(card);
+    });
+    syncVariant(card);
 
     const qtyInput = card.querySelector('.qty-input');
     const qtyMinus = card.querySelector('.qty-minus');
@@ -66,54 +116,53 @@ document.querySelectorAll('.product-card').forEach(card => {
         });
         qtyPlus.addEventListener('click', () => {
             const current = Math.max(1, Number(qtyInput.value) || 1);
-            const max = Number(qtyInput.max) || 99;
+            const max = Number(qtyInput.max) || 1;
             qtyInput.value = String(Math.min(max, current + 1));
         });
     }
 });
 
 document.querySelectorAll('.add-to-cart').forEach(button => {
+    const originalText = button.textContent;
+    let feedbackTimer;
     button.addEventListener('click', () => {
         const card = button.closest('.product-card');
         const select = card?.querySelector('.variant-select');
         const option = select?.selectedOptions[0];
         const variantId = Number(select?.value);
         const stock = Number(option?.dataset.stock);
+        const price = Number(button.dataset.price);
         const qtyInput = card?.querySelector('.qty-input');
         const requestedQty = Math.max(1, Number(qtyInput?.value) || 1);
 
-        if (!variantId || stock < 1) return;
+        if (!variantId || !Number.isInteger(stock) || stock < 1 || !Number.isFinite(price)) return;
 
         const existing = window.cart.find(item => Number(item.variantId) === variantId);
+        const maxQuantity = Math.min(stock, maxQuantityPerOrderLine);
+        if ((existing?.qty || 0) + requestedQty > maxQuantity) {
+            alert(`Можно заказать не больше ${maxQuantity} шт. этого варианта.`);
+            return;
+        }
+
         if (existing) {
-            if (existing.qty + requestedQty > stock) {
-                alert(`Доступно максимум ${stock} шт. этого варианта.`);
-                return;
-            }
             existing.qty += requestedQty;
             existing.stock = stock;
         } else {
-            if (requestedQty > stock) {
-                alert(`Доступно максимум ${stock} шт. этого варианта.`);
-                return;
-            }
             window.cart.push({
                 variantId,
                 name: button.dataset.name,
                 size: option.dataset.size,
                 color: option.dataset.color,
-                price:
-
-(button.dataset.price),
+                price,
                 qty: requestedQty,
                 stock
             });
         }
         localStorage.setItem('cart', JSON.stringify(window.cart));
         updateCartBadge();
-        const originalText = button.textContent;
         button.textContent = '✓ Добавлено';
-        setTimeout(() => button.textContent = originalText, 800);
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => button.textContent = originalText, 800);
     });
 });
-updateCartBadge(); parseFloat
+updateCartBadge();

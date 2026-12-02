@@ -33,11 +33,10 @@
 
 Проект хранится в репозитории GitHub и запускается локально на платформе .NET 8. Для хранения данных используется SQLite, а структура базы данных обновляется с помощью миграций Entity Framework Core.
 
-Команда запуска приложения:
+Команда запуска приложения из корня проекта:
 
-```bash
-cd ~/Projects/Loom
-Database__ApplyMigrationsOnStartup=true dotnet run --launch-profile http
+```text
+dotnet run --launch-profile http
 ```
 
 После запуска приложение доступно по адресу `http://localhost:5220`.
@@ -201,11 +200,10 @@ ASP.NET Core Identity отвечает за хранение пользоват�
 
 ### 8.2. Запуск локально
 
-Откройте терминал и выполните:
+Откройте терминал в корне проекта и выполните:
 
-```bash
-cd ~/Projects/Loom
-Database__ApplyMigrationsOnStartup=true dotnet run --launch-profile http
+```text
+dotnet run --launch-profile http
 ```
 
 После сообщения `Now listening on: http://localhost:5220` откройте в браузере:

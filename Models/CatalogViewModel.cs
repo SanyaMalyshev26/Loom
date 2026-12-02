@@ -7,6 +7,7 @@ public sealed class CatalogViewModel
     public string Search { get; init; } = "";
     public string Gender { get; init; } = "";
     public string Category { get; init; } = "";
+    public bool ShowProducts { get; init; }
     public string Size { get; init; } = "";
     public string Sort { get; init; } = "featured";
     public bool InStockOnly { get; init; }

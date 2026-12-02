@@ -23,7 +23,8 @@ public class HomeController : Controller
         string? category,
         bool inStockOnly = false,
         string sort = "featured",
-        int page = 1)
+        int page = 1,
+        bool catalog = false)
     {
         search = search?.Trim();
         size = size?.Trim();
@@ -36,6 +37,12 @@ public class HomeController : Controller
         {
             return BadRequest();
         }
+
+        var showProducts = catalog || !string.IsNullOrEmpty(category) ||
+            !string.IsNullOrEmpty(search) || !string.IsNullOrEmpty(size) ||
+            inStockOnly || sort != "featured" || page != 1;
+        if (!showProducts)
+            return View(new CatalogViewModel { Gender = gender ?? "" });
 
         var query = _db.Products
             .AsNoTracking()
@@ -115,6 +122,7 @@ public class HomeController : Controller
             Search = search ?? "",
             Gender = gender ?? "",
             Category = category ?? "",
+            ShowProducts = true,
             Size = size ?? "",
             Sort = sort,
             InStockOnly = inStockOnly,
