@@ -19,14 +19,20 @@ public class HomeController : Controller
     public async Task<IActionResult> Index(
         string? search,
         string? size,
+        string? gender,
+        string? category,
         bool inStockOnly = false,
         string sort = "featured",
         int page = 1)
     {
         search = search?.Trim();
         size = size?.Trim();
+        gender = gender?.Trim().ToLowerInvariant();
+        category = category?.Trim().ToLowerInvariant();
         if (page < 1 || search?.Length > 120 || size?.Length > 32 ||
-            sort is not ("featured" or "price-asc" or "price-desc" or "rating"))
+            sort is not ("featured" or "price-asc" or "price-desc" or "rating") ||
+            gender is not (null or "" or "men" or "women") ||
+            category is not (null or "" or "outerwear" or "jeans" or "trousers" or "hoodies" or "tops" or "knitwear" or "shirts" or "underwear" or "socks"))
         {
             return BadRequest();
         }
@@ -61,6 +67,26 @@ public class HomeController : Controller
                 .ToList();
         }
 
+        if (!string.IsNullOrEmpty(category))
+        {
+            var terms = category switch
+            {
+                "outerwear" => new[] { "куртк", "пальто", "пухов", "ветров", "coat", "jacket" },
+                "jeans" => new[] { "джинс", "jeans" },
+                "trousers" => new[] { "брюк", "штан", "trouser", "pants" },
+                "hoodies" => new[] { "худи", "свитшот", "толстов", "hoodie", "sweatshirt" },
+                "tops" => new[] { "футбол", "лонгслив", "tee", "t-shirt", "longsleeve" },
+                "knitwear" => new[] { "свитер", "джемпер", "кардиган", "knit", "sweater" },
+                "shirts" => new[] { "рубаш", "shirt" },
+                "underwear" => new[] { "бель", "трус", "боксёр", "underwear" },
+                "socks" => new[] { "носк", "sock" },
+                _ => Array.Empty<string>()
+            };
+            products = products.Where(product => terms.Any(term =>
+                product.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                product.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+        }
+
         products = sort switch
         {
             "price-asc" => products.OrderBy(product => product.Price).ThenBy(product => product.Id).ToList(),
@@ -87,6 +113,8 @@ public class HomeController : Controller
             Products = products,
             Sizes = sizes,
             Search = search ?? "",
+            Gender = gender ?? "",
+            Category = category ?? "",
             Size = size ?? "",
             Sort = sort,
             InStockOnly = inStockOnly,

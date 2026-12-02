@@ -1,182 +1,179 @@
-﻿@using System.Globalization
-@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@using System.Globalization
 @using Loom.Models
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 @model Loom.Models.CatalogViewModel
 @{
     ViewData["Title"] = "Главная";
     var storeName = Configuration["Store:Name"] ?? "Loom";
-    var hasCatalogQuery = !string.IsNullOrEmpty(Model.Search) || !string.IsNullOrEmpty(Model.Size)
-        || Model.InStockOnly || Model.Sort != "featured" || Model.Page > 1;
     var currencyCulture = CultureInfo.GetCultureInfo(Configuration["Store:Culture"] ?? "ru-RU");
+    var categories = new[] {
+        ("outerwear", "Верхняя одежда"), ("jeans", "Джинсы"), ("trousers", "Брюки"),
+        ("hoodies", "Худи и свитшоты"), ("tops", "Футболки и лонгсливы"),
+        ("knitwear", "Свитеры и джемперы"), ("shirts", "Рубашки"),
+        ("underwear", "Нижнее бельё"), ("socks", "Носки")
+    };
+    var hasSelection = !string.IsNullOrEmpty(Model.Gender);
 }
-
-@if (!hasCatalogQuery)
+@if (!hasSelection && !Context.Request.Query.Any())
 {
     <section class="hero" aria-labelledby="hero-title">
         <h1 id="hero-title">@storeName</h1>
-        <a href="#catalog" class="hero-link">Коллекция <span aria-hidden="true">↓</span></a>
+        <p class="hero-subtitle">Одежда для каждого дня</p>
+    </section>
+    <section class="collection">
+        <div class="container">
+            <h2 class="catalog-title">Выберите коллекцию</h2>
+            <div class="gender-grid">
+                <a class="gender-tile gender-men" href="/?gender=men">
+                    <span class="gender-tile-kicker">Коллекция 01</span><strong>Мужская<br>одежда</strong><span>Смотреть каталог ↗</span>
+                </a>
+                <a class="gender-tile gender-women" href="/?gender=women">
+                    <span class="gender-tile-kicker">Коллекция 02</span><strong>Женская<br>одежда</strong><span>Смотреть каталог ↗</span>
+                </a>
+            </div>
+        </div>
+    </section>
+}
+else if (hasSelection && string.IsNullOrEmpty(Model.Category))
+{
+    <section class="collection">
+        <div class="container">
+            <a class="back-link" href="/">← На главную</a>
+            <h1 class="catalog-title">@((Model.Gender == "men") ? "Мужская одежда" : "Женская одежда")</h1>
+            <p class="catalog-intro">Выберите категорию</p>
+            <div class="category-grid">
+                @foreach (var category in categories)
+                {
+                    <a class="category-tile" href="/?gender=@Model.Gender&category=@category.Item1">
+                        <span>@category.Item2</span><b>↗</b>
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+}
+else
+{
+    var categoryName = categories.FirstOrDefault(item => item.Item1 == Model.Category).Item2 ?? "Каталог";
+    <section id="catalog" class="collection">
+        <div class="container">
+            <a class="back-link" href="/?gender=@Model.Gender">← Назад</a>
+            <h1 class="catalog-title">@categoryName</h1>
+            <form method="get" action="/" class="row g-3 align-items-end catalog-filters">
+                <input type="hidden" name="gender" value="@Model.Gender">
+                <input type="hidden" name="category" value="@Model.Category">
+                <input type="hidden" name="catalog" value="true">
+                <div class="col-12 col-md-3">
+                    <label for="catalogSize" class="form-label">Размер</label>
+                    <select id="catalogSize" name="size" class="form-select">
+                        <option value="">Любой</option>
+                        @foreach (var size in Model.Sizes)
+                        {
+                            <option value="@size" selected="@(Model.Size.Equals(size, StringComparison.OrdinalIgnoreCase))">@size</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label for="catalogSearch" class="form-label">Поиск</label>
+                    <input id="catalogSearch" name="search" value="@Model.Search" maxlength="120" class="form-control" placeholder="Название или описание">
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="catalogSort" class="form-label">Сортировка</label>
+                    <select id="catalogSort" name="sort" class="form-select">
+                        <option value="featured" selected="@(Model.Sort == "featured")">По умолчанию</option>
+                        <option value="price-asc" selected="@(Model.Sort == "price-asc")">Сначала дешевле</option>
+                        <option value="price-desc" selected="@(Model.Sort == "price-desc")">Сначала дороже</option>
+                        <option value="rating" selected="@(Model.Sort == "rating")">По рейтингу</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-3">
+                    <div class="form-check mb-2">
+                        <input id="inStockOnly" name="inStockOnly" value="true" type="checkbox" class="form-check-input" checked="@Model.InStockOnly">
+                        <label for="inStockOnly" class="form-check-label">Только в наличии</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Показать</button>
+                    <a href="/?gender=@Model.Gender&category=@Model.Category" class="btn btn-outline-secondary">Сбросить</a>
+                </div>
+            </form>
+        </div>
+        <div class="container">
+            <div class="row g-3">
+                @foreach (var product in Model.Products)
+                {
+                    var illustration = ProductArtwork.GetIllustration(product);
+                    var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="card h-100 product-card">
+                            <a href="/Products/@product.Id" class="product-image" aria-label="@product.Name">
+                                @if (illustration != null) { <img src="@Url.Content(illustration)" class="product-illustration" alt="" loading="lazy"> }
+                                else if (ProductArtwork.UsesPlaceholder(product.ImageUrl)) { <span class="product-image-placeholder">@product.Name</span> }
+                                else { <img src="@product.ImageUrl" alt="@product.Name" loading="lazy"> }
+                            </a>
+                            <div class="card-body d-flex flex-column">
+                                <h2 class="h5"><a class="text-decoration-none" href="/Products/@product.Id">@product.Name</a></h2>
+                                <p class="small text-muted">@product.Rating.ToString("0.##", currencyCulture) ★</p>
+                                <p class="fw-bold fs-5 mt-auto mb-2">@product.Price.ToString("C0", currencyCulture)</p>
+                                @if (product.Variants.Count > 0)
+                                {
+                                    <span class="form-label small">Цвет</span>
+                                    <div class="color-options mb-2" role="group" aria-label="Выберите цвет">
+                                        @foreach (var color in colors)
+                                        {
+                                            var colorCode = color.ToLowerInvariant() switch { "белый" => "#fff", "черный" or "чёрный" => "#171717", "синий" => "#2456a6", "серый" => "#858585", _ => "#c8b89a" };
+                                            <button type="button" class="color-swatch" style="--swatch:@colorCode" data-color="@color" aria-label="@color" title="@color"></button>
+                                        }
+                                    </div>
+                                    <label class="form-label small" for="size-@product.Id">Размер</label>
+                                    <select id="size-@product.Id" class="form-select size-select mb-2">
+                                        <option value="">Выберите размер</option>
+                                        @foreach (var size in new[] { "XS", "S", "M", "L", "XL" })
+                                        {
+                                            <option value="@size">@size</option>
+                                        }
+                                    </select>
+                                    <select class="variant-select d-none" aria-hidden="true" tabindex="-1">
+                                        <option value="">Выберите вариант</option>
+                                        @foreach (var variant in product.Variants.OrderBy(v => v.Size).ThenBy(v => v.Color))
+                                        {
+                                            <option value="@variant.Id" data-stock="@variant.Stock" data-size="@variant.Size" data-color="@variant.Color" disabled="@(variant.Stock == 0)">
+                                                @variant.Size · @variant.Color
+                                            </option>
+                                        }
+                                    </select>
+                                    <button class="btn btn-primary w-100 add-to-cart" disabled data-id="@product.Id" data-name="@product.Name" data-price="@product.Price.ToString(CultureInfo.InvariantCulture)">В корзину</button>
+                                }
+                                else { <p class="small text-muted">Товар пока недоступен для заказа.</p> }
+                                <a href="/Products/@product.Id" class="btn btn-outline-secondary btn-sm mt-2">Подробнее о товаре</a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            @if (Model.Products.Count == 0)
+            {
+                <p class="text-center text-muted mt-4">По заданным условиям товары не найдены.</p>
+            }
+            @if (Model.TotalPages > 1)
+            {
+                <nav aria-label="Страницы каталога" class="d-flex gap-3 justify-content-center my-4">
+                    @if (Model.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-catalog="true" asp-route-gender="@Model.Gender"
+                           asp-route-category="@Model.Category" asp-route-search="@Model.Search"
+                           asp-route-size="@Model.Size" asp-route-sort="@Model.Sort"
+                           asp-route-inStockOnly="@Model.InStockOnly" asp-route-page="@(Model.Page - 1)">Назад</a>
+                    }
+                    <span>Страница @Model.Page из @Model.TotalPages</span>
+                    @if (Model.Page < Model.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-catalog="true" asp-route-gender="@Model.Gender"
+                           asp-route-category="@Model.Category" asp-route-search="@Model.Search"
+                           asp-route-size="@Model.Size" asp-route-sort="@Model.Sort"
+                           asp-route-inStockOnly="@Model.InStockOnly" asp-route-page="@(Model.Page + 1)">Далее</a>
+                    }
+                </nav>
+            }
+        </div>
     </section>
 }
 
-<section id="catalog" class="collection" aria-labelledby="catalog-title">
-    <div class="container">
-        <h2 id="catalog-title" class="catalog-title">Коллекция</h2>
-
-        <form method="get" action="/#catalog" class="row g-3 align-items-end catalog-filters">
-            <div class="col-12 col-md-4">
-                <label for="catalogSearch" class="form-label">Поиск</label>
-                <input id="catalogSearch" name="search" value="@Model.Search" maxlength="120"
-                       class="form-control" placeholder="Название или описание">
-            </div>
-            <div class="col-6 col-md-2">
-                <label for="catalogSize" class="form-label">Размер</label>
-                <select id="catalogSize" name="size" class="form-select">
-                    <option value="">Любой</option>
-                    @foreach (var size in Model.Sizes)
-                    {
-                        <option value="@size" selected="@(Model.Size.Equals(size, StringComparison.OrdinalIgnoreCase))">@size</option>
-                    }
-                </select>
-            </div>
-            <div class="col-6 col-md-3">
-                <label for="catalogSort" class="form-label">Сортировка</label>
-                <select id="catalogSort" name="sort" class="form-select">
-                    <option value="featured" selected="@(Model.Sort == "featured")">По умолчанию</option>
-                    <option value="price-asc" selected="@(Model.Sort == "price-asc")">Сначала дешевле</option>
-                    <option value="price-desc" selected="@(Model.Sort == "price-desc")">Сначала дороже</option>
-                    <option value="rating" selected="@(Model.Sort == "rating")">По рейтингу</option>
-                </select>
-            </div>
-            <div class="col-12 col-md-3">
-                <div class="form-check mb-2">
-                    <input id="inStockOnly" name="inStockOnly" value="true" type="checkbox"
-                           class="form-check-input" checked="@Model.InStockOnly">
-                    <label for="inStockOnly" class="form-check-label">Только в наличии</label>
-                </div>
-                <button type="submit" class="btn btn-primary">Показать</button>
-                <a href="/#catalog" class="btn btn-outline-secondary">Сбросить</a>
-            </div>
-        </form>
-
-    </div>
-
-    <div class="collection-rail" tabindex="0" role="region" aria-labelledby="catalog-title">
-        @foreach (var p in Model.Products)
-        {
-            var illustration = ProductArtwork.GetIllustration(p);
-            <div class="collection-item">
-                <div class="card h-100 product-card">
-                    <a href="/Products/@p.Id" class="product-image" aria-label="@p.Name">
-                        @if (illustration != null)
-                        {
-                            <img src="@Url.Content(illustration)" class="product-illustration" alt="" loading="lazy">
-                        }
-                        else if (ProductArtwork.UsesPlaceholder(p.ImageUrl))
-                        {
-                            <span class="product-image-placeholder" aria-hidden="true">@p.Name</span>
-                        }
-                        else
-                        {
-                            <img src="@p.ImageUrl" class="card-img-top" alt="" loading="lazy">
-                        }
-                    </a>
-                    <div class="card-body d-flex flex-column">
-                        <h3 class="card-title h5">
-                            <a class="text-decoration-none" href="/Products/@p.Id">@p.Name</a>
-                        </h3>
-                        <a href="/Products/@p.Id" class="btn btn-outline-secondary btn-sm mb-2">Подробнее о товаре</a>
-                        <p class="card-text text-muted small">@p.Rating.ToString("0.##", currencyCulture) ★</p>
-                        <p class="fw-bold fs-5 mt-auto mb-2">@p.Price.ToString("C0", currencyCulture)</p>
-                        @if (p.Variants.Count == 0)
-                        {
-                            <p class="small text-muted mt-2">Товар пока недоступен для заказа.</p>
-                        }
-                        <label class="form-label small mt-2" for="variant-@p.Id">Размер и цвет</label>
-                        <select id="variant-@p.Id" class="form-select variant-select mb-2">
-                            <option value="">Выберите вариант</option>
-                            @foreach (var variant in p.Variants.OrderBy(v => v.Size).ThenBy(v => v.Color))
-                            {
-                                <option value="@variant.Id" data-stock="@variant.Stock"
-                                        data-size="@variant.Size" data-color="@variant.Color"
-                                        disabled="@(variant.Stock == 0)">
-                                    @variant.Size · @variant.Color — @(variant.Stock > 0 ? $"В наличии: {variant.Stock}" : "Нет в наличии")
-                                </option>
-                            }
-                        </select>
-                        @if (p.SizeGuides.Count > 0)
-                        {
-                            <details class="mb-2">
-                                <summary class="small">Подобрать размер</summary>
-                                <form class="size-recommendation-form mt-2"
-                                      data-url="/Products/@p.Id/SizeRecommendation">
-                                    <p class="small text-muted mb-2">
-                                        Введите известные мерки в сантиметрах. Данные не сохраняются.
-                                    </p>
-                                    <label class="form-label small mb-1" for="chest-@p.Id">Грудь, см</label>
-                                    <input id="chest-@p.Id" class="form-control form-control-sm mb-2"
-                                           type="number" min="30" max="200" step="0.1" data-measure="chest">
-                                    <label class="form-label small mb-1" for="waist-@p.Id">Талия, см</label>
-                                    <input id="waist-@p.Id" class="form-control form-control-sm mb-2"
-                                           type="number" min="30" max="200" step="0.1" data-measure="waist">
-                                    <label class="form-label small mb-1" for="hips-@p.Id">Бёдра, см</label>
-                                    <input id="hips-@p.Id" class="form-control form-control-sm mb-2"
-                                           type="number" min="30" max="200" step="0.1" data-measure="hips">
-                                    <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
-                                        Узнать размер
-                                    </button>
-                                    <div class="size-recommendation-result small mt-2" role="status" aria-live="polite"></div>
-                                </form>
-                            </details>
-                        }
-                        <button class="btn btn-primary w-100 add-to-cart" disabled
-                                data-id="@p.Id"
-                                data-name="@p.Name"
-                                data-price="@p.Price.ToString(CultureInfo.InvariantCulture)">
-                            В корзину
-                        </button>
-                    </div>
-                </div>
-            </div>
-        }
-    </div>
-    <div class="container">
-        @if (Model.Products.Count == 0)
-        {
-            <div class="alert alert-info mt-4" role="status">
-                По выбранным условиям товары не найдены. Измените фильтры или сбросьте их.
-            </div>
-        }
-        else if (Model.TotalPages > 1)
-        {
-            <nav class="mt-4" aria-label="Страницы каталога">
-                <ul class="pagination justify-content-center">
-                    <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
-                        <a class="page-link"
-                           asp-route-search="@Model.Search"
-                           asp-route-size="@Model.Size"
-                           asp-route-inStockOnly="@(Model.InStockOnly ? "true" : null)"
-                           asp-route-sort="@Model.Sort"
-                           asp-route-page="@(Model.Page - 1)"
-                           aria-label="Предыдущая страница">Назад</a>
-                    </li>
-                    <li class="page-item disabled">
-                        <span class="page-link">Страница @Model.Page из @Model.TotalPages</span>
-                    </li>
-                    <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
-                        <a class="page-link"
-                           asp-route-search="@Model.Search"
-                           asp-route-size="@Model.Size"
-                           asp-route-inStockOnly="@(Model.InStockOnly ? "true" : null)"
-                           asp-route-sort="@Model.Sort"
-                           asp-route-page="@(Model.Page + 1)"
-                           aria-label="Следующая страница">Далее</a>
-                    </li>
-                </ul>
-            </nav>
-        }
-    </div>
-</section>
-
-@section Scripts {
-    <script src="~/js/size-recommendation.js" asp-append-version="true"></script>
-}

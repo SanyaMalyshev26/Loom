@@ -134,7 +134,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     {
         await CreateVariantAsync(stock: 2, size: "S");
 
-        var html = WebUtility.HtmlDecode(await _client.GetStringAsync("/"));
+        var html = WebUtility.HtmlDecode(await _client.GetStringAsync("/?catalog=true"));
 
         Assert.Contains("href=\"/Products/1\"", html);
         Assert.Contains("Подробнее о товаре", html);

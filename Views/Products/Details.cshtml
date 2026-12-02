@@ -7,11 +7,14 @@
     var currencyCulture = CultureInfo.GetCultureInfo(Configuration["Store:Culture"] ?? "ru-RU");
     var illustration = ProductArtwork.GetIllustration(Model);
     var availableStock = Model.Variants.Where(variant => variant.IsActive).Sum(variant => variant.Stock);
+    var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
+    var sizes = new[] { "XS", "S", "M", "L", "XL" }
+        .Union(Model.Variants.Where(v => v.IsActive).Select(v => v.Size), StringComparer.OrdinalIgnoreCase);
 }
 
 <main class="container my-5">
     <nav aria-label="Навигация">
-        <a href="/#catalog" class="btn btn-link px-0">← Вернуться в каталог</a>
+        <a href="/?catalog=true#catalog" class="btn btn-link px-0">← Вернуться в каталог</a>
     </nav>
 
     @if (TempData["Message"] != null)
@@ -47,44 +50,68 @@
             <p class="text-muted mb-3">@Model.Rating.ToString("0.##", currencyCulture) ★</p>
             <p class="fs-3 fw-bold">@Model.Price.ToString("C", currencyCulture)</p>
 
-            @if (!string.IsNullOrWhiteSpace(Model.Description))
-            {
-                <p class="product-description">@Model.Description</p>
-            }
-
-            <p class="small text-muted">
-                @(availableStock > 0 ? $"В наличии: {availableStock} шт." : "Сейчас нет в наличии")
+            <p class="product-description text-muted mb-4">
+                @(!string.IsNullOrWhiteSpace(Model.Description)
+                    ? Model.Description
+                    : "Состав: 100% хлопок. Базовый крой для повседневного гардероба.")
             </p>
+
+            <span class="form-label fw-semibold d-block">Цвет</span>
+            <div class="color-options mb-3" role="group" aria-label="Выберите цвет">
+                @foreach (var color in colors)
+                {
+                    var colorCode = color.ToLowerInvariant() switch
+                    {
+                        "белый" => "#fff",
+                        "черный" or "чёрный" => "#171717",
+                        "синий" => "#2456a6",
+                        "серый" => "#858585",
+                        _ => "#c8b89a"
+                    };
+                    <button type="button" class="color-swatch" style="--swatch:@colorCode" data-color="@color" aria-label="@color" title="@color"></button>
+                }
+            </div>
+
+            <label class="form-label fw-semibold" for="size-@Model.Id">Размер</label>
+            <select id="size-@Model.Id" class="form-select size-select mb-4">
+                <option value="">Выберите размер</option>
+                @foreach (var size in sizes)
+                {
+                    <option value="@size">@size</option>
+                }
+            </select>
 
             @if (Model.Variants.Count > 0)
             {
-                <label class="form-label fw-semibold" for="variant-@Model.Id">Размер и цвет</label>
-                <select id="variant-@Model.Id" class="form-select variant-select mb-3">
+                <select class="variant-select d-none" aria-hidden="true" tabindex="-1">
                     <option value="">Выберите вариант</option>
-                    @foreach (var variant in Model.Variants
-                        .OrderBy(item => item.Size)
-                        .ThenBy(item => item.Color))
+                    @foreach (var variant in Model.Variants.Where(item => item.IsActive).OrderBy(item => item.Size).ThenBy(item => item.Color))
                     {
-                        <option value="@variant.Id" data-stock="@variant.Stock"
-                                data-size="@variant.Size" data-color="@variant.Color"
-                                disabled="@(variant.Stock == 0)">
-                            @variant.Size · @variant.Color — @(variant.Stock > 0 ? $"В наличии: {variant.Stock}" : "Нет в наличии")
+                        <option value="@variant.Id" data-stock="@variant.Stock" data-size="@variant.Size" data-color="@variant.Color" disabled="@(variant.Stock == 0)">
+                            @variant.Size · @variant.Color
                         </option>
                     }
                 </select>
+            }
 
-                <button class="btn btn-primary btn-lg w-100 add-to-cart" disabled
+            <div class="d-flex flex-wrap align-items-center gap-3 mt-2">
+                <div class="qty-selector">
+                    <span class="small text-muted">Количество:</span>
+                    <div class="qty-box">
+                        <button type="button" class="qty-minus" aria-label="Уменьшить количество">−</button>
+                        <input type="text" class="qty-input" value="1" readonly aria-label="Количество">
+                        <button type="button" class="qty-plus" aria-label="Увеличить количество">+</button>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary btn-lg flex-grow-1 add-to-cart"
+                        disabled="@(Model.Variants.Count == 0 || availableStock == 0)"
                         data-id="@Model.Id"
                         data-name="@Model.Name"
                         data-price="@Model.Price.ToString(CultureInfo.InvariantCulture)">
-                    В корзину
+                    Добавить в корзину
                 </button>
-
-            }
-            else
-            {
-                <div class="alert alert-secondary">Товар пока нельзя добавить в корзину: варианты размера и цвета ещё не добавлены.</div>
-            }
+            </div>
 
             @{
                 var unavailableSizes = Model.SizeGuides
@@ -97,7 +124,7 @@
             }
             @if (unavailableSizes.Count > 0)
             {
-                <section class="mt-3">
+                <section class="mt-4">
                     <h2 class="h6">Нет вашего размера?</h2>
                     <p class="small text-muted">
                         Можно подписаться на поступление размера. Уведомление появится в личном кабинете.
@@ -158,7 +185,6 @@
                         <div class="size-recommendation-result small mt-2" role="status" aria-live="polite"></div>
                     </form>
                 </details>
-
             }
 
             @if (Model.SizeGuides.Count > 0)

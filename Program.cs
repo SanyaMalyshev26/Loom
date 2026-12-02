@@ -9,7 +9,6 @@ using Loom.Services.Analytics;
 using Loom.Services.Images;
 using Loom.Services.StockNotifications;
 
-
 var resetAdminPassword = args is ["--reset-admin-password", _];
 var builder = WebApplication.CreateBuilder(resetAdminPassword ? [] : args);
 
@@ -47,17 +46,17 @@ builder.Services.AddHttpClient<IAnalyticsProcessingClient, AnalyticsProcessingCl
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
-    builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
-    {
-        // Упрощённые правила пароля для учебного проекта
-        options.Password.RequiredLength = 6;
-        options.Password.RequireNonAlphanumeric = false;
-        options.Password.RequireUppercase = false;
-        options.Password.RequireLowercase = false;
-        options.Password.RequireDigit = false;
-    })
-    .AddEntityFrameworkStores<ApplicationDbContext>()
-    .AddDefaultTokenProviders();
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+    // Упрощённые правила пароля для учебного проекта
+    options.Password.RequiredLength = 6;
+    options.Password.RequireNonAlphanumeric = false;
+    options.Password.RequireUppercase = false;
+    options.Password.RequireLowercase = false;
+    options.Password.RequireDigit = false;
+})
+.AddEntityFrameworkStores<ApplicationDbContext>()
+.AddDefaultTokenProviders();
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -104,7 +103,7 @@ if (resetAdminPassword)
     return;
 }
 
-// Создаём роль Admin и назначаем её пользователю из настроек
+// Создаём роль Admin, назначаем её пользователю из настроек и наполняем каталог товаров
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -121,10 +120,92 @@ using (var scope = app.Services.CreateScope())
     if (!string.IsNullOrEmpty(adminEmail))
     {
         var admin = await userManager.FindByEmailAsync(adminEmail);
-
-                
         if (admin != null && !await userManager.IsInRoleAsync(admin, "Admin"))
             await userManager.AddToRoleAsync(admin, "Admin");
+    }
+
+    if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup") &&
+        await db.Products.CountAsync() <= 4)
+    {
+        var catalogSeeds = new List<Product>
+        {
+            // Верхняя одежда
+            new() { Name = "Куртка демисезонная", Price = 12900, Rating = 4.6, Description = "Состав: 100% полиэстер с водоотталкивающей пропиткой, лёгкий утеплитель." },
+            new() { Name = "Пальто шерстяное прямое", Price = 16500, Rating = 4.8, Description = "Состав: 70% шерсть, 30% полиамид. Подкладка из гладкой вискозы." },
+            new() { Name = "Ветровка лёгкая базовая", Price = 7400, Rating = 4.5, Description = "Состав: 100% нейлон. Свободный силуэт для прохладной погоды." },
+
+            // Джинсы
+            new() { Name = "Джинсы прямого кроя", Price = 4900, Rating = 4.7, Description = "Состав: 99% хлопок, 1% эластан. Плотный деним 13 унций." },
+            new() { Name = "Джинсы свободные Wide", Price = 5400, Rating = 4.6, Description = "Состав: 100% хлопок. Классическая посадка и прямой низ." },
+            new() { Name = "Джинсы зауженные Slim", Price = 4600, Rating = 4.4, Description = "Состав: 98% хлопок, 2% эластан. Комфортная посадка на каждый день." },
+
+            // Брюки
+            new() { Name = "Брюки чинос классические", Price = 4200, Rating = 4.7, Description = "Состав: 97% хлопок, 3% эластан. Мягкий хлопковый твил." },
+            new() { Name = "Брюки прямые со стрелками", Price = 5100, Rating = 4.8, Description = "Состав: 65% полиэстер, 32% вискоза, 3% эластан." },
+            new() { Name = "Брюки карго хлопковые", Price = 4800, Rating = 4.5, Description = "Состав: 100% хлопок рипстоп. Практичные боковые карманы." },
+
+            // Худи и свитшоты
+            new() { Name = "Худи оверсайз базовое", Price = 4500, Rating = 4.9, Description = "Состав: 80% хлопок, 20% полиэстер. Плотный футер 3-нитка." },
+            new() { Name = "Свитшот с круглым вырезом", Price = 3900, Rating = 4.7, Description = "Состав: 100% хлопок. Мягкая петельчатая изнанка." },
+            new() { Name = "Толстовка на молнии", Price = 4900, Rating = 4.6, Description = "Состав: 85% хлопок, 15% полиэстер. Удобный крой на каждый день." },
+
+            // Футболки и лонгсливы
+            new() { Name = "Футболка базовая плотная", Price = 1800, Rating = 4.9, Description = "Состав: 100% органический хлопок, плотность 240 г/м²." },
+            new() { Name = "Лонгслив хлопковый", Price = 2400, Rating = 4.7, Description = "Состав: 95% хлопок, 5% эластан. Мягкий трикотаж." },
+            new() { Name = "Футболка свободного кроя", Price = 2100, Rating = 4.8, Description = "Состав: 100% хлопок. Спущенная линия плеча." },
+
+            // Свитеры и джемперы
+            new() { Name = "Свитер крупной вязки", Price = 5200, Rating = 4.8, Description = "Состав: 50% шерсть мериноса, 50% акрил. Объёмная вязка." },
+            new() { Name = "Джемпер базовый тонкий", Price = 4100, Rating = 4.6, Description = "Состав: 80% хлопок, 20% шерсть. Универсальный слой." },
+            new() { Name = "Кардиган на пуговицах", Price = 5600, Rating = 4.7, Description = "Состав: 60% хлопок, 40% вискоза. Свободная посадка." },
+
+            // Рубашки
+            new() { Name = "Рубашка оксфорд классическая", Price = 3800, Rating = 4.8, Description = "Состав: 100% хлопок оксфорд. Аккуратный крой и воротник." },
+            new() { Name = "Рубашка льняная свободная", Price = 4400, Rating = 4.7, Description = "Состав: 55% лён, 45% хлопок. Дышащая ткань для тёплой погоды." },
+            new() { Name = "Рубашка фланелевая в клетку", Price = 4100, Rating = 4.6, Description = "Состав: 100% хлопок с мягким начёсом." },
+
+            // Нижнее бельё
+            new() { Name = "Комплект нижнего белья базовый", Price = 1600, Rating = 4.8, Description = "Состав: 95% хлопок, 5% эластан. Мягкий эластичный пояс." },
+            new() { Name = "Трусы-боксёры хлопковые (2 шт.)", Price = 1400, Rating = 4.9, Description = "Состав: 95% хлопок, 5% эластан. Комфортная посадка." },
+
+            // Носки
+            new() { Name = "Носки высокие в рубчик (3 пары)", Price = 990, Rating = 4.9, Description = "Состав: 80% хлопок, 17% полиамид, 3% эластан." },
+            new() { Name = "Носки укороченные базовые (3 пары)", Price = 890, Rating = 4.8, Description = "Состав: 82% хлопок, 15% полиамид, 3% эластан." }
+        };
+
+        db.Products.AddRange(catalogSeeds);
+        await db.SaveChangesAsync();
+
+        var allProducts = catalogSeeds;
+        var sizes = new[] { "XS", "S", "M", "L", "XL" };
+        var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
+
+        foreach (var prod in allProducts)
+        {
+            if (string.IsNullOrWhiteSpace(prod.Description))
+                prod.Description = "Состав: 100% хлопок. Базовая модель коллекции Loom.";
+
+            if (prod.Variants.Count == 0)
+            {
+                foreach (var s in sizes)
+                {
+                    foreach (var c in colors)
+                    {
+                        db.ProductVariants.Add(new ProductVariant
+                        {
+                            ProductId = prod.Id,
+                            Sku = $"LM-{prod.Id}-{s}-{c[..2].ToUpperInvariant()}",
+                            Size = s,
+                            Color = c,
+                            Stock = 10,
+                            IsActive = true
+                        });
+                    }
+                }
+            }
+        }
+
+        await db.SaveChangesAsync();
     }
 }
 
