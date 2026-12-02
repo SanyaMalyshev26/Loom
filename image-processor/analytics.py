@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from demand_forecast import DemandForecast, forecast_week
 
 MAX_PERIOD_DAYS = 366
 CENT = Decimal("0.01")
@@ -77,6 +79,19 @@ class SalesInsights(BaseModel):
     revenueChangePercent: Decimal | None
     revenueTrend: Literal["up", "down", "unchanged", "new_sales", "insufficient_data"]
     topProductsRevenueSharePercent: Decimal | None
+    demandForecast: DemandForecast | None = None
+
+
+def demand_from_report(report: SalesReport) -> DemandForecast | None:
+    end = min(report.toDate.toordinal(), datetime.now(timezone.utc).date().toordinal() - 1)
+    week_count = (end - report.fromDate.toordinal() + 1) // 7
+    start = end - 7 * week_count + 1
+    weekly_units = [0] * max(0, week_count)
+    for day in report.daily:
+        ordinal = day.date.toordinal()
+        if start <= ordinal <= end:
+            weekly_units[(ordinal - start) // 7] += day.unitsSold
+    return forecast_week(weekly_units)
 
 
 def _rounded(value: Decimal, quantum: Decimal = CENT) -> Decimal:
@@ -157,4 +172,5 @@ def analyze_sales(report: SalesReport) -> SalesInsights:
         revenueChangePercent=revenue_change,
         revenueTrend=trend,
         topProductsRevenueSharePercent=top_products_share,
+        demandForecast=demand_from_report(report),
     )

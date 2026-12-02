@@ -106,6 +106,20 @@
     }
     else if (insights != null)
     {
+        <section class="bg-white rounded shadow-sm p-3 mb-4" aria-labelledby="demand-forecast-title">
+            <h2 class="h4" id="demand-forecast-title">Прогноз продаж на 7 дней</h2>
+            @if (insights.DemandForecast is { } forecast)
+            {
+                <p>Ожидаемые продажи по магазину: <strong>@forecast.ExpectedUnits шт.</strong></p>
+                <p class="mb-1">MAE модели: @forecast.ModelMae.ToString("0.##") шт.</p>
+                <p>MAE прогноза по прошлой неделе: @forecast.BaselineMae.ToString("0.##") шт.</p>
+                <p class="small text-muted mb-0">Проверка на последних @forecast.TestWeeks неделях выбранного периода. Прогноз строится после последнего полного дня периода (UTC).</p>
+            }
+            else
+            {
+                <p class="mb-0">Недостаточно данных. Выберите период с минимум 12 полными неделями, из которых хотя бы в 6 были продажи.</p>
+            }
+        </section>
         <section class="bg-white rounded shadow-sm p-3 mb-4" aria-label="Дополнительная аналитика">
             <h2 class="h4">Дополнительная аналитика</h2>
             <div class="row g-3">
