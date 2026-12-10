@@ -68,13 +68,6 @@ public class AccountController : Controller
         return View();
     }
 
-    [HttpGet]
-    public IActionResult AccessDenied()
-    {
-        Response.StatusCode = StatusCodes.Status403Forbidden;
-        return View();
-    }
-
     [HttpPost]
     public async Task<IActionResult> Register(RegisterViewModel model, string? returnUrl = null)
     {
@@ -82,7 +75,7 @@ public class AccountController : Controller
         ViewData["ReturnUrl"] = returnUrl;
         model.FirstName = model.FirstName?.Trim() ?? "";
         model.LastName = model.LastName?.Trim() ?? "";
-        model.Email = model.Email?.Trim() ?? "";
+        model.UserName = model.UserName?.Trim() ?? "";
 
         if (string.IsNullOrWhiteSpace(model.FirstName))
             ModelState.AddModelError(nameof(model.FirstName), "Введите имя");
@@ -93,8 +86,7 @@ public class AccountController : Controller
 
         var user = new ApplicationUser
         {
-            UserName = model.Email,
-            Email = model.Email,
+            UserName = model.UserName,
             FirstName = model.FirstName,
             LastName = model.LastName
         };
@@ -112,89 +104,41 @@ public class AccountController : Controller
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
     {
-        ViewData["ReturnUrl"] = returnUrl;
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         return View();
     }
 
-    [HttpPost, EnableRateLimiting("email-login")]
-    public async Task<IActionResult> Login(LoginViewModel model, [FromServices] LoginCodeDelivery delivery,
-        [FromServices] LoginCodes codes, string? returnUrl = null)
+    [HttpPost, EnableRateLimiting("login")]
+    public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
     {
-        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        ViewData["ReturnUrl"] = returnUrl;
         if (!ModelState.IsValid)
             return View(model);
 
-        codes.Remove(Request.Cookies[LoginCodes.CookieName]);
-        var user = await _userManager.FindByNameAsync(model.Email.Trim());
-        if (user?.Email is not { } email ||
-            !(await _signInManager.CheckPasswordSignInAsync(user, model.Password, lockoutOnFailure: true)).Succeeded)
+        var user = await _userManager.FindByNameAsync(model.UserName.Trim());
+        if (user == null)
         {
-            ModelState.AddModelError("", "Неверный email или пароль, либо вход временно заблокирован.");
+            ModelState.AddModelError("", "Неверный логин или пароль, либо вход временно заблокирован.");
             return View(model);
         }
 
-        var code = LoginCodes.NewCode();
-        var key = codes.Create(code, user.Id, await _userManager.GetSecurityStampAsync(user), model.RememberMe,
-            Url.IsLocalUrl(returnUrl) ? returnUrl : null);
-        if (!delivery.Enqueue(new LoginCodeDelivery.Message(key, email, code)))
+        var result = await _signInManager.PasswordSignInAsync(
+            user, model.Password, model.RememberMe, lockoutOnFailure: true);
+        if (!result.Succeeded)
         {
-            codes.Remove(key);
-            ModelState.AddModelError("", "Не удалось отправить код. Попробуйте войти позже.");
+            ModelState.AddModelError("", "Неверный логин или пароль, либо вход временно заблокирован.");
             return View(model);
         }
 
-        Response.Cookies.Append(LoginCodes.CookieName, key, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = Request.IsHttps,
-            SameSite = SameSiteMode.Strict,
-            MaxAge = LoginCodes.Lifetime,
-            IsEssential = true
-        });
-        return RedirectToAction(nameof(VerifyLogin));
+        return returnUrl != null ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public IActionResult VerifyLogin([FromServices] LoginCodes codes)
+    public IActionResult AccessDenied()
     {
-        var key = Request.Cookies[LoginCodes.CookieName];
-        if (!codes.Exists(key))
-            return RedirectToAction(nameof(Login));
-        if (codes.HasDeliveryFailed(key))
-            ViewData["DeliveryFailed"] = true;
+        Response.StatusCode = StatusCodes.Status403Forbidden;
         return View();
-    }
-
-    [HttpPost, EnableRateLimiting("email-login")]
-    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<IActionResult> VerifyLogin(LoginCodeViewModel model, [FromServices] LoginCodes codes)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var key = Request.Cookies[LoginCodes.CookieName];
-        if (codes.HasDeliveryFailed(key))
-        {
-            ModelState.AddModelError("", "Не удалось отправить код. Начните вход заново.");
-            return View(model);
-        }
-
-        var login = codes.Verify(key, model.Code);
-        if (login == null)
-        {
-            ModelState.AddModelError("", "Код неверен или истёк. Чтобы получить новый код, начните вход заново.");
-            return View(model);
-        }
-
-        Response.Cookies.Delete(LoginCodes.CookieName);
-        var user = await _userManager.FindByIdAsync(login.UserId);
-        if (user == null || await _userManager.GetSecurityStampAsync(user) != login.SecurityStamp ||
-            await _userManager.IsLockedOutAsync(user) || !await _signInManager.CanSignInAsync(user))
-            return RedirectToAction(nameof(Login));
-
-        await _signInManager.SignInAsync(user, login.RememberMe);
-        return login.ReturnUrl is { } location ? LocalRedirect(location) : RedirectToAction(nameof(Index));
     }
 
     [HttpPost]

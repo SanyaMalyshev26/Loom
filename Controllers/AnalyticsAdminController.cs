@@ -49,7 +49,8 @@ public class AnalyticsAdminController : Controller
     public async Task<IActionResult> SalesPage(
         [FromQuery] string? from,
         [FromQuery] string? to,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool demo = false)
     {
         DateOnly startDate;
         DateOnly endDate;
@@ -64,10 +65,12 @@ public class AnalyticsAdminController : Controller
         }
 
         var report = await BuildReportAsync(startDate, endDate, cancellationToken);
+        var forecast = await SalesForecast.LoadAsync(
+            _db, DateOnly.FromDateTime(DateTime.UtcNow), demo, cancellationToken);
         try
         {
             var insights = await _analyticsClient.AnalyzeSalesAsync(report, cancellationToken);
-            return View("Sales", new SalesDashboardViewModel(report, insights, null));
+            return View("Sales", new SalesDashboardViewModel(report, insights, null, forecast));
         }
         catch (AnalyticsProcessingException exception)
         {
@@ -85,7 +88,7 @@ public class AnalyticsAdminController : Controller
         return View("Sales", new SalesDashboardViewModel(
             report,
             null,
-            "Дополнительные аналитические показатели временно недоступны."));
+            "Дополнительные аналитические показатели временно недоступны.", forecast));
     }
 
     [HttpGet("Sales/Csv")]

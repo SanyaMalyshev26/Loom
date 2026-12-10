@@ -60,7 +60,7 @@
             </select>
         </div>
         <div class="col-12 col-md-4">
-            <label for="orderSearch" class="form-label">Номер заказа или email</label>
+            <label for="orderSearch" class="form-label">Номер заказа, имя или логин</label>
             <input id="orderSearch" name="search" value="@Model.Search" maxlength="120" class="form-control">
         </div>
         <div class="col-12 col-md-2 d-flex gap-2">
@@ -106,7 +106,7 @@
                             <td>
                                 @order.User?.FirstName @order.User?.LastName
                                 <br>
-                                <small class="text-muted">@order.User?.Email</small>
+                                <small class="text-muted">@order.User?.UserName</small>
                             </td>
                             <td>
                                 <ul class="list-unstyled mb-0">

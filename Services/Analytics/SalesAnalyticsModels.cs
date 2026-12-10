@@ -19,8 +19,6 @@ public sealed record SalesReport(
 
 public sealed record BestSalesDay(string Date, string Revenue, int Orders, int UnitsSold);
 
-public sealed record DemandForecast(int ExpectedUnits, int TestWeeks, double ModelMae, double BaselineMae);
-
 public sealed record SalesInsights(
     string CurrencyCode,
     string? AverageOrderValue,
@@ -28,8 +26,7 @@ public sealed record SalesInsights(
     BestSalesDay? BestSalesDay,
     string? RevenueChangePercent,
     string RevenueTrend,
-    string? TopProductsRevenueSharePercent,
-    DemandForecast? DemandForecast = null);
+    string? TopProductsRevenueSharePercent);
 
 public sealed class AnalyticsProcessingException(
     string message,

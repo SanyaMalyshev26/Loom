@@ -30,6 +30,7 @@ public class HomeController : Controller
         size = size?.Trim();
         gender = gender?.Trim().ToLowerInvariant();
         category = category?.Trim().ToLowerInvariant();
+        sort = string.IsNullOrWhiteSpace(sort) ? "featured" : sort.Trim().ToLowerInvariant();
         if (page < 1 || search?.Length > 120 || size?.Length > 32 ||
             sort is not ("featured" or "price-asc" or "price-desc" or "rating") ||
             gender is not (null or "" or "men" or "women") ||

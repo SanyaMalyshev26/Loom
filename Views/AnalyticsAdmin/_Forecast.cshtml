@@ -1,0 +1,84 @@
+@using System.Globalization
+@using Loom.Services.Analytics
+@model Loom.Models.SalesDashboardViewModel
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var f = Model.Forecast;
+    var culture = CultureInfo.GetCultureInfo(Configuration["Store:Culture"] ?? "ru-RU");
+    string Money(decimal amount) => amount.ToString("C2", culture);
+    var month = f.Target.ToString("MMMM yyyy", culture);
+    var link = $"/Admin/Analytics/Sales/Page?from={Model.Report.From}&to={Model.Report.To}&demo={!f.Demo}#forecast";
+}
+<section id="forecast" class="bg-white rounded shadow-sm p-3 p-md-4 mb-4" aria-labelledby="forecastTitle" style="scroll-margin-top:5rem">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h4 mb-0" id="forecastTitle">Прогноз продаж · @month</h2>
+        <a class="btn btn-sm btn-outline-light" href="@link">@(f.Demo ? "Вернуться к данным магазина" : "Показать демопример")</a>
+    </div>
+    @if (f.Demo)
+    {
+        <p class="alert alert-warning py-2">Демопример на искусственных данных. Остальные разделы отчёта показывают данные магазина.</p>
+    }
+    @if (f.Days.Count == 0)
+    {
+        <p class="mb-1">Пока недостаточно данных для прогноза.</p>
+        <p class="text-muted mb-0">Дней истории с первого заказа в периоде — @f.HistoryDays из необходимых @SalesForecast.MinimumDays.
+            Дней с выручкой — @f.ActiveDays из необходимых @SalesForecast.MinimumActive.</p>
+    }
+    else
+    {
+        var peak = Math.Max(1m, f.Days.Max(d => d.Revenue));
+        <div class="row g-3 align-items-center">
+            <div class="col-lg-5">
+                <div class="small text-muted">Ожидаемая выручка за месяц</div>
+                <div class="fs-2 fw-semibold" data-forecast-total="@f.Total.ToString(CultureInfo.InvariantCulture)">@Money(f.Total)</div>
+                <p class="mb-1">В среднем @Money(f.Total / f.Days.Count) в день</p>
+                <div class="small text-muted">История с @f.Start.ToString("dd.MM.yyyy") по @f.Today.AddDays(-1).ToString("dd.MM.yyyy") (UTC)</div>
+            </div>
+            <div class="col-lg-7">
+                <div class="small text-muted mb-2">Выручка по дням · максимум @Money(peak)</div>
+                <div class="d-flex align-items-end border-bottom" style="height:112px;gap:3px" role="img" aria-label="Прогноз дневной выручки. Значения приведены в таблице ниже.">
+                    @foreach (var day in f.Days)
+                    {
+                        var height = (100 * day.Revenue / peak).ToString("0.##", CultureInfo.InvariantCulture);
+                        <div title="@day.Date.ToString("dd.MM") · @Money(day.Revenue)" style="flex:1;background:var(--loom-accent);border-radius:3px 3px 0 0;height:@(height)%"></div>
+                    }
+                </div>
+                <div class="d-flex justify-content-between small text-muted mt-1">
+                    <span>01</span><span>08</span><span>15</span><span>22</span><span>@f.Days.Count</span>
+                </div>
+            </div>
+        </div>
+        <details class="mt-3">
+            <summary>Прогноз по дням (@f.Days.Count)</summary>
+            <div class="table-responsive" style="max-height:300px">
+                <table class="table mb-0">
+                    <thead><tr><th>Дата (UTC)</th><th class="text-end">Выручка</th></tr></thead>
+                    <tbody>
+                    @foreach (var day in f.Days)
+                    {
+                        <tr><td>@day.Date.ToString("dd.MM.yyyy, ddd", culture)</td><td class="text-end">@Money(day.Revenue)</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </details>
+        <div class="border-top mt-3 pt-3 small">
+            @if (f.ValidationMae is decimal error && f.WeeklyMae is decimal baseline)
+            {
+                <p class="mb-1">Средняя абсолютная ошибка за последние 7 завершённых дней (MAE) · Ridge <strong>@Money(error)</strong> в день · повтор прошлой недели <strong>@Money(baseline)</strong> в день.</p>
+                <p class="text-muted mb-0">Меньшая ошибка лучше. Проверка за неделю не определяет точность прогноза на месяц.</p>
+            }
+            else
+            {
+                <p class="text-muted mb-0">Для проверки ошибки нужны ещё 7 дней после минимальной обучающей выборки.</p>
+            }
+        </div>
+    }
+    <details class="mt-3 small">
+        <summary>Как рассчитывается прогноз</summary>
+        <p class="mt-2 mb-1">Модель Ridge учитывает день недели, выручку вчера и неделю назад, среднее за 7 и 14 дней.
+            Для каждого нового дня она использует и предыдущие прогнозы. В сумму входят только дни следующего месяца.</p>
+        <p class="text-muted mb-0">Период для модели не зависит от фильтра отчёта. Берём два предыдущих месяца и завершённые дни текущего месяца по UTC.
+            Выручка включает неоплаченные заказы, отменённые исключаются. Будущие акции и изменения остатков модель не учитывает.</p>
+    </details>
+</section>

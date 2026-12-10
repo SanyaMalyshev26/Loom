@@ -119,7 +119,6 @@ public class OrdersAdminController : Controller
             CsvExport.Row(
                 "Заказ",
                 "Дата UTC",
-                "Email",
                 "Покупатель",
                 "Статус",
                 "Статус оплаты",
@@ -131,7 +130,6 @@ public class OrdersAdminController : Controller
         rows.AddRange(orders.Select(order => CsvExport.Row(
             order.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
             order.CreatedAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture),
-            order.User?.Email ?? "",
             $"{order.User?.FirstName} {order.User?.LastName}".Trim(),
             order.Status,
             order.PaymentStatus,
@@ -264,13 +262,12 @@ public class OrdersAdminController : Controller
             query = query.Where(order => order.PaymentStatus == paymentStatus);
         if (!string.IsNullOrEmpty(search))
         {
-            if (int.TryParse(search, out var orderId))
-                query = query.Where(order =>
-                    order.Id == orderId ||
-                    (order.User != null && order.User.Email != null && order.User.Email.Contains(search)));
-            else
-                query = query.Where(order =>
-                    order.User != null && order.User.Email != null && order.User.Email.Contains(search));
+            var searchIsOrderId = int.TryParse(search, out var orderId);
+            query = query.Where(order =>
+                (searchIsOrderId && order.Id == orderId) ||
+                (order.User != null &&
+                 ((order.User.FirstName + " " + order.User.LastName).Contains(search) ||
+                  (order.User.UserName != null && order.User.UserName.Contains(search)))));
         }
 
         return query;

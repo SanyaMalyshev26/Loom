@@ -134,6 +134,13 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     {
         await CreateVariantAsync(stock: 2, size: "S");
 
+        var landing = WebUtility.HtmlDecode(await _client.GetStringAsync("/"));
+        Assert.Contains("href=\"/?gender=men\"", landing);
+        Assert.Contains("href=\"/?gender=women\"", landing);
+
+        var categories = WebUtility.HtmlDecode(await _client.GetStringAsync("/?gender=men"));
+        Assert.Contains("/?gender=men&category=jeans", categories);
+
         var html = WebUtility.HtmlDecode(await _client.GetStringAsync("/?catalog=true"));
 
         Assert.Contains("href=\"/Products/1\"", html);
@@ -606,7 +613,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         Assert.Equal("text/csv", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
         Assert.StartsWith("\uFEFF", csv);
-        Assert.Contains("\"Заказ\",\"Дата UTC\",\"Email\",\"Покупатель\",\"Статус\"", csv);
+        Assert.Contains("\"Заказ\",\"Дата UTC\",\"Покупатель\",\"Статус\"", csv);
         Assert.Contains($"\"{confirmedOrderId}\"", csv);
         Assert.Contains("'  =HYPERLINK(\"\"https://example.invalid\"\",\"\"Click\"\")", csv);
         Assert.DoesNotContain($"\"{newOrderId}\"", csv);
@@ -1770,7 +1777,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         return await db.Orders.Where(order => order.Id == orderId).Select(order => order.PaymentStatus).SingleAsync();
     }
 
-    private sealed class TestApplicationFactory(
+    internal sealed class TestApplicationFactory(
         string connectionString,
         bool isAdmin = true,
         bool isAuthenticated = true) : WebApplicationFactory<Program>
@@ -1781,7 +1788,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
             {
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["AdminEmail"] = "",
+                    ["AdminUsername"] = "",
                     ["ConnectionStrings:DefaultConnection"] = connectionString,
                     ["Inventory:LowStockThreshold"] = "3"
                 });
@@ -1823,7 +1830,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         }
     }
 
-    private sealed class TestAnalyticsProcessingClient : IAnalyticsProcessingClient
+    internal sealed class TestAnalyticsProcessingClient : IAnalyticsProcessingClient
     {
         public SalesReport? LastReport { get; private set; }
         public bool IsUnavailable { get; set; }

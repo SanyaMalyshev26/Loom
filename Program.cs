@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
-using System.Threading.Channels;
 using Loom.Data;
 using Microsoft.AspNetCore.Identity;
 using Loom.Models;
@@ -15,13 +14,6 @@ var builder = WebApplication.CreateBuilder(resetAdminPassword ? [] : args);
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=shop.db"));
 builder.Services.AddScoped<OrderCancellationService>();
-builder.Services.AddMemoryCache();
-builder.Services.AddSingleton<LoginCodes>();
-builder.Services.AddSingleton<StoreEmail>();
-builder.Services.AddSingleton(Channel.CreateBounded<LoginCodeDelivery.Message>(
-    new BoundedChannelOptions(100) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait }));
-builder.Services.AddSingleton<LoginCodeDelivery>();
-builder.Services.AddHostedService(provider => provider.GetRequiredService<LoginCodeDelivery>());
 builder.Services.AddScoped<StockNotificationService>();
 builder.Services.AddHttpClient<IImageProcessingClient, ImageProcessingClient>((services, client) =>
 {
@@ -73,12 +65,9 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("email-login", context =>
+    options.AddPolicy("login", context =>
         RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 12, Window = TimeSpan.FromMinutes(5) }));
-    options.AddPolicy("password-recovery", context =>
-        RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = 8, Window = TimeSpan.FromMinutes(10) }));
 });
 
 var app = builder.Build();
@@ -87,7 +76,7 @@ if (resetAdminPassword)
 {
     using var scope = app.Services.CreateScope();
     var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-    var admin = await users.FindByEmailAsync(args[1]);
+    var admin = await users.FindByNameAsync(args[1]);
     if (admin == null || !await users.IsInRoleAsync(admin, "Admin"))
     {
         Console.Error.WriteLine("Администратор не найден.");
@@ -116,10 +105,10 @@ using (var scope = app.Services.CreateScope())
     if (!await roleManager.RoleExistsAsync("Admin"))
         await roleManager.CreateAsync(new IdentityRole("Admin"));
 
-    var adminEmail = app.Configuration["AdminEmail"];
-    if (!string.IsNullOrEmpty(adminEmail))
+    var adminUsername = app.Configuration["AdminUsername"];
+    if (!string.IsNullOrEmpty(adminUsername))
     {
-        var admin = await userManager.FindByEmailAsync(adminEmail);
+        var admin = await userManager.FindByNameAsync(adminUsername);
         if (admin != null && !await userManager.IsInRoleAsync(admin, "Admin"))
             await userManager.AddToRoleAsync(admin, "Admin");
     }
