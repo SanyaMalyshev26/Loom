@@ -21,7 +21,7 @@ public sealed record SalesForecast(
         var from = today.AddDays(1 - today.Day).AddMonths(-2);
         if (demo)
         {
-            // Generated locally. Never persisted or mixed with store orders.
+            // Демоданные остаются в памяти и не попадают в заказы магазина.
             var example = Enumerable.Range(0, today.DayNumber - from.DayNumber)
                 .ToDictionary(i => from.AddDays(i), i =>
                     8500m + i * 35 + (i * 137 % 1100) +
@@ -44,7 +44,7 @@ public sealed record SalesForecast(
     {
         var target = today.AddDays(1 - today.Day).AddMonths(1);
         var earliest = target.AddMonths(-3);
-        // Do not infer a stretch of zero sales before the first observed order.
+        // До первого заказа неизвестно, работал ли магазин.
         var start = daily.Keys.Where(d => d >= earliest && d < today).DefaultIfEmpty(today).Min();
         int n = today.DayNumber - start.DayNumber;
         var history = Enumerable.Range(0, n)
@@ -53,7 +53,7 @@ public sealed record SalesForecast(
         if (n < MinimumDays || active < MinimumActive)
             return new(today, target, demo, n, active, [], null, null);
 
-        // Seven-day holdout. Forecast all seven steps without injecting actuals.
+        // Проверка на последних семи днях без подстановки факта.
         decimal? mae = null, weeklyMae = null;
         var train = history[..^7];
         if (train.Length >= MinimumDays && train.Count(v => v > 0) >= MinimumActive)
@@ -65,7 +65,7 @@ public sealed record SalesForecast(
             weeklyMae = Error(train[^7..]);
         }
 
-        // Refit on all completed days. Bridge the current month, then keep only the target.
+        // После проверки учитываем всю историю. Остаток текущего месяца нужен для расчёта, но не для итога.
         int skip = target.DayNumber - today.DayNumber;
         int count = DateTime.DaysInMonth(target.Year, target.Month);
         var raw = new RidgeAutoregression(start, history).Predict(start, history, skip + count);

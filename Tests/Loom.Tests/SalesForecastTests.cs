@@ -89,12 +89,12 @@ public class SalesForecastTests
                 { HandleCookies = false, AllowAutoRedirect = false });
             const string page = "/Admin/Analytics/Sales/Page?from=2000-01-01&to=2000-01-01";
             var empty = WebUtility.HtmlDecode(await client.GetStringAsync(page));
-            Assert.Contains("Пока недостаточно данных", empty);
+            Assert.Contains("Пока не хватает заказов", empty);
             var service = (OrderWorkflowTests.TestAnalyticsProcessingClient)
                 factory.Services.GetRequiredService<IAnalyticsProcessingClient>();
             service.IsUnavailable = true;
             var demo = WebUtility.HtmlDecode(await client.GetStringAsync(page + "&demo=true"));
-            Assert.Contains("Демопример на искусственных данных", demo);
+            Assert.Contains("Прогноз построен на вымышленных продажах", demo);
             Assert.Contains("временно недоступны", demo);
             Assert.Contains("data-forecast-total", demo);
             Assert.False(await db.Orders.AnyAsync());
@@ -112,7 +112,7 @@ public class SalesForecastTests
             var real = WebUtility.HtmlDecode(await client.GetStringAsync(page));
             int total = DateTime.DaysInMonth(today.AddMonths(1).Year, today.AddMonths(1).Month) * 100;
             Assert.Contains($"data-forecast-total=\"{total}\"", real);
-            Assert.DoesNotContain("Демопример на искусственных данных", real);
+            Assert.DoesNotContain("Прогноз построен на вымышленных продажах", real);
         }
         finally
         {

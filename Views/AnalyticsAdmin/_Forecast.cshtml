@@ -11,25 +11,25 @@
 }
 <section id="forecast" class="bg-white rounded shadow-sm p-3 p-md-4 mb-4" aria-labelledby="forecastTitle" style="scroll-margin-top:5rem">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h4 mb-0" id="forecastTitle">Прогноз продаж · @month</h2>
+        <h2 class="h4 mb-0" id="forecastTitle">Прогноз на @month</h2>
         <a class="btn btn-sm btn-outline-light" href="@link">@(f.Demo ? "Вернуться к данным магазина" : "Показать демопример")</a>
     </div>
     @if (f.Demo)
     {
-        <p class="alert alert-warning py-2">Демопример на искусственных данных. Остальные разделы отчёта показывают данные магазина.</p>
+        <p class="alert alert-warning py-2">Прогноз построен на вымышленных продажах. В остальных разделах показаны данные магазина.</p>
     }
     @if (f.Days.Count == 0)
     {
-        <p class="mb-1">Пока недостаточно данных для прогноза.</p>
-        <p class="text-muted mb-0">Дней истории с первого заказа в периоде — @f.HistoryDays из необходимых @SalesForecast.MinimumDays.
-            Дней с выручкой — @f.ActiveDays из необходимых @SalesForecast.MinimumActive.</p>
+        <p class="mb-1">Пока не хватает заказов для прогноза.</p>
+        <p class="text-muted mb-0">Дней с первого заказа за период: @f.HistoryDays из @SalesForecast.MinimumDays.
+            Дней с выручкой: @f.ActiveDays из @SalesForecast.MinimumActive.</p>
     }
     else
     {
         var peak = Math.Max(1m, f.Days.Max(d => d.Revenue));
         <div class="row g-3 align-items-center">
             <div class="col-lg-5">
-                <div class="small text-muted">Ожидаемая выручка за месяц</div>
+                <div class="small text-muted">Прогноз выручки за месяц</div>
                 <div class="fs-2 fw-semibold" data-forecast-total="@f.Total.ToString(CultureInfo.InvariantCulture)">@Money(f.Total)</div>
                 <p class="mb-1">В среднем @Money(f.Total / f.Days.Count) в день</p>
                 <div class="small text-muted">История с @f.Start.ToString("dd.MM.yyyy") по @f.Today.AddDays(-1).ToString("dd.MM.yyyy") (UTC)</div>
@@ -65,12 +65,12 @@
         <div class="border-top mt-3 pt-3 small">
             @if (f.ValidationMae is decimal error && f.WeeklyMae is decimal baseline)
             {
-                <p class="mb-1">Средняя абсолютная ошибка за последние 7 завершённых дней (MAE) · Ridge <strong>@Money(error)</strong> в день · повтор прошлой недели <strong>@Money(baseline)</strong> в день.</p>
-                <p class="text-muted mb-0">Меньшая ошибка лучше. Проверка за неделю не определяет точность прогноза на месяц.</p>
+                <p class="mb-1">Средняя ошибка за день (MAE), проверка на последних 7 днях: Ridge <strong>@Money(error)</strong> в день · повтор прошлой недели <strong>@Money(baseline)</strong> в день.</p>
+                <p class="text-muted mb-0">Чем ниже число, тем точнее прогноз на контрольной неделе. Ошибку за месяц мы так не измеряем.</p>
             }
             else
             {
-                <p class="text-muted mb-0">Для проверки ошибки нужны ещё 7 дней после минимальной обучающей выборки.</p>
+                <p class="text-muted mb-0">Для сравнения пока не хватает истории: нужны 7 дней, которых модель не видела при обучении.</p>
             }
         </div>
     }
@@ -78,7 +78,7 @@
         <summary>Как рассчитывается прогноз</summary>
         <p class="mt-2 mb-1">Модель Ridge учитывает день недели, выручку вчера и неделю назад, среднее за 7 и 14 дней.
             Для каждого нового дня она использует и предыдущие прогнозы. В сумму входят только дни следующего месяца.</p>
-        <p class="text-muted mb-0">Период для модели не зависит от фильтра отчёта. Берём два предыдущих месяца и завершённые дни текущего месяца по UTC.
-            Выручка включает неоплаченные заказы, отменённые исключаются. Будущие акции и изменения остатков модель не учитывает.</p>
+        <p class="text-muted mb-0">Для прогноза берём два прошлых месяца и прошедшие дни текущего месяца по UTC. Фильтр отчёта этот период не меняет.
+            Считаем и оплаченные, и неоплаченные заказы. Отменённые не входят в расчёт. Модель не знает о будущих скидках и поставках.</p>
     </details>
 </section>

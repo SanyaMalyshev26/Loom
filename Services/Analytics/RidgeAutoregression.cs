@@ -1,6 +1,6 @@
 namespace Loom.Services.Analytics;
 
-/// <summary>One-step ridge regression with recursive multi-day inference.</summary>
+/// <summary>Ridge прогнозирует один день за раз. Каждый прогноз используется в следующих шагах.</summary>
 internal sealed class RidgeAutoregression
 {
     public const int Window = 14;
@@ -33,7 +33,7 @@ internal sealed class RidgeAutoregression
             .Select(t => Features(start.AddDays(t), history, t)).ToArray();
         intercept = history.Skip(Window).Average();
 
-        // Fit scaling on training rows only. A constant column becomes zero.
+        // Масштаб считаем по обучающим строкам. Постоянный столбец даёт нули.
         for (int j = 0; j < FeatureCount; j++)
         {
             means[j] = rows.Average(x => x[j]);
@@ -42,7 +42,7 @@ internal sealed class RidgeAutoregression
             foreach (var x in rows) x[j] = (x[j] - means[j]) / scales[j];
         }
 
-        // Centering y leaves the intercept unpenalized.
+        // Центрируем выручку: свободный член в штраф не входит.
         var gram = new double[FeatureCount, FeatureCount];
         var rhs = new double[FeatureCount];
         for (int j = 0; j < FeatureCount; j++)
@@ -58,7 +58,7 @@ internal sealed class RidgeAutoregression
         weights = SolveCholesky(gram, rhs);
     }
 
-    // X'X + lambda I is positive definite even with correlated weekly features.
+    // Штраф на диагонали помогает решить систему даже при зависимых признаках.
     private static double[] SolveCholesky(double[,] matrix, double[] rhs)
     {
         int n = rhs.Length;
@@ -96,7 +96,7 @@ internal sealed class RidgeAutoregression
             double prediction = intercept;
             for (int j = 0; j < FeatureCount; j++)
                 prediction += weights[j] * (row[j] - means[j]) / scales[j];
-            // Bound recursive extrapolation in the presence of outliers.
+            // Ограничиваем прогноз, чтобы выброс не усиливался от дня к дню.
             series.Add(Math.Clamp(prediction, 0, ceiling));
         }
         return series.Skip(history.Length).ToArray();

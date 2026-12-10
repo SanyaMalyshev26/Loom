@@ -88,7 +88,7 @@ public class AnalyticsAdminController : Controller
         return View("Sales", new SalesDashboardViewModel(
             report,
             null,
-            "Дополнительные аналитические показатели временно недоступны.", forecast));
+            "Средний чек и другие дополнительные показатели временно недоступны.", forecast));
     }
 
     [HttpGet("Sales/Csv")]
