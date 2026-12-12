@@ -65,27 +65,29 @@
     }
     <div class="border-top mt-3 pt-3">
         <h3 class="h6">Проверка прогноза по завершённым месяцам</h3>
-        @if (f.Backtest.Ridge is { } ridge && f.Backtest.Weekly is { } weekly)
+        @if (f.Backtest.Ridge is { } ridge && f.Backtest.Weekly is { } weekly && f.Backtest.FourWeeks is { } fourWeeks)
         {
             string Percent(decimal? value) => value.HasValue ? value.Value.ToString("N2", culture) + " %" : "—";
-            var difference = Math.Round(weekly.Mae, 2) - Math.Round(ridge.Mae, 2);
+            var methods = new (string Name, ForecastErrors Errors)[]
+            {
+                ("Ridge", ridge), ("Повтор недели", weekly), ("Среднее за 4 недели", fourWeeks)
+            };
+            var best = methods.Min(m => Math.Round(m.Errors.Mae, 2));
+            var leaders = methods.Where(m => Math.Round(m.Errors.Mae, 2) == best).Select(m => m.Name);
             <p class="mb-2" data-checked-months="@f.Backtest.Months.Count">
                 Проверено месяцев: @f.Backtest.Months.Count из @MonthlyBacktest.Limit.
-                @if (difference == 0)
-                {
-                    <strong>Средняя ошибка у обоих методов одинакова.</strong>
-                }
-                else
-                {
-                    <strong>У метода «@(difference > 0 ? "Ridge" : "Повтор недели")» средняя ошибка меньше на @Money(Math.Abs(difference)) в месяц.</strong>
-                }
+                Наименьшая средняя ошибка — <strong>@Money(best)</strong> (@string.Join(", ", leaders)).
             </p>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-2">
-                    <thead><tr><th>Метод</th><th class="text-end">Средняя ошибка за месяц (MAE)</th><th class="text-end">WAPE</th></tr></thead>
+                    <thead><tr><th>Метод</th><th class="text-end">MAE за месяц</th><th class="text-end">WAPE</th></tr></thead>
                     <tbody>
-                        <tr><th scope="row">Ridge</th><td class="text-end">@Money(ridge.Mae)</td><td class="text-end">@Percent(ridge.Wape)</td></tr>
-                        <tr><th scope="row">Повтор недели</th><td class="text-end">@Money(weekly.Mae)</td><td class="text-end">@Percent(weekly.Wape)</td></tr>
+                    @foreach (var method in methods)
+                    {
+                        <tr><th scope="row">@method.Name</th>
+                            <td class="text-end text-nowrap">@Money(method.Errors.Mae)</td>
+                            <td class="text-end text-nowrap">@Percent(method.Errors.Wape)</td></tr>
+                    }
                     </tbody>
                 </table>
             </div>
@@ -99,19 +101,25 @@
             <details class="mt-2 small">
                 <summary>Факт и прогноз по месяцам</summary>
                 <p class="mt-2 mb-1">Для каждого месяца заново обучаем Ridge на данных до даты расчёта.
-                    Второй метод повторяет последние семь известных дней по дням недели.
-                    В итог входит только целевой месяц. Ошибки указаны по модулю.</p>
+                    «Повтор недели» берёт последнюю известную сумму за тот же день недели.
+                    «Среднее за 4 недели» берёт среднее четырёх таких сумм, включая нули.</p>
+                <p class="text-muted">Под месяцем указана дата расчёта по UTC, под каждым прогнозом — абсолютная ошибка.
+                    <span class="d-md-none">Прокрутите таблицу вправо, чтобы увидеть все методы.</span></p>
                 <div class="table-responsive">
                     <table class="table table-sm text-end text-nowrap mb-0">
-                        <thead><tr><th class="text-start">Месяц</th><th>Дата расчёта (UTC)</th><th>Факт</th>
-                            <th>Ridge</th><th>Ошибка Ridge</th><th>Повтор недели</th><th>Ошибка повтора</th></tr></thead>
+                        <thead><tr><th class="text-start">Месяц</th><th>Факт</th>
+                            <th>Ridge</th><th>Повтор недели</th><th>Среднее за 4 недели</th></tr></thead>
                         <tbody>
                         @foreach (var row in f.Backtest.Months)
                         {
-                            <tr><th class="text-start" scope="row">@row.Month.ToString("MMMM yyyy", culture)</th>
-                                <td>@row.AsOf.ToString("dd.MM.yyyy")</td><td>@Money(row.Actual)</td>
-                                <td>@Money(row.Ridge)</td><td>@Money(row.RidgeError)</td>
-                                <td>@Money(row.Weekly)</td><td>@Money(row.WeeklyError)</td></tr>
+                            <tr>
+                                <th class="text-start" scope="row">@row.Month.ToString("MMMM yyyy", culture)
+                                    <div class="text-muted fw-normal">@row.AsOf.ToString("dd.MM.yyyy")</div></th>
+                                <td>@Money(row.Actual)</td>
+                                <td>@Money(row.Ridge)<div class="text-muted">@Money(row.RidgeError)</div></td>
+                                <td>@Money(row.Weekly)<div class="text-muted">@Money(row.WeeklyError)</div></td>
+                                <td>@Money(row.FourWeeks)<div class="text-muted">@Money(row.FourWeeksError)</div></td>
+                            </tr>
                         }
                         </tbody>
                     </table>
@@ -139,7 +147,7 @@
         <summary>Как рассчитывается прогноз</summary>
         <p class="mt-2 mb-1">Модель Ridge учитывает день недели, выручку вчера и неделю назад, среднее за 7 и 14 дней.
             Для каждого нового дня она использует и предыдущие прогнозы. В сумму входят только дни следующего месяца.</p>
-        <p class="text-muted mb-0">Для прогноза берём два прошлых месяца и прошедшие дни текущего месяца по UTC. Фильтр отчёта этот период не меняет.
+        <p class="text-muted mb-0">Для прогноза берём три прошлых месяца и прошедшие дни текущего месяца по UTC. Фильтр отчёта этот период не меняет.
             Считаем и оплаченные, и неоплаченные заказы. Отменённые не входят в расчёт. Модель не знает о будущих скидках и поставках.</p>
     </details>
 </section>

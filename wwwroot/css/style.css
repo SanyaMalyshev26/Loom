@@ -190,6 +190,10 @@ a, a:hover { color: var(--loom-accent); }
     background-color: var(--loom-panel) !important;
     color: var(--loom-text);
 }
+@media (max-width: 575.98px) {
+    .sales-summary .card-body { padding: .75rem; }
+    .sales-summary .fs-3 { font-size: clamp(1rem, 4.5vw, 1.25rem) !important; }
+}
 .table { --bs-table-color: var(--loom-text); color: var(--loom-text); }
 .text-muted, .text-secondary { color: var(--loom-muted) !important; }
 .text-dark { color: var(--loom-text) !important; }

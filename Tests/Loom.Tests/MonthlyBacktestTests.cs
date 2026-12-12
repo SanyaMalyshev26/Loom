@@ -30,7 +30,7 @@ public class MonthlyBacktestTests
             Assert.Equal(replay.Total, row.Ridge);
             Assert.Equal(replay.Days.Sum(d => sales[d.Date]), row.Actual);
         }
-        var recent = sales.Where(p => p.Key >= new DateOnly(2026, 10, 1)).ToDictionary();
+        var recent = sales.Where(p => p.Key >= new DateOnly(2026, 9, 1)).ToDictionary();
         Assert.Equal(forecast.Days, SalesForecast.Calculate(Today, recent).Days);
     }
 
@@ -46,6 +46,7 @@ public class MonthlyBacktestTests
         Assert.NotEqual(before.Actual, after.Actual);
         Assert.Equal(before.Ridge, after.Ridge);
         Assert.Equal(before.Weekly, after.Weekly);
+        Assert.Equal(before.FourWeeks, after.FourWeeks);
     }
 
     [Fact]
@@ -67,14 +68,34 @@ public class MonthlyBacktestTests
     }
 
     [Fact]
+    public void Weekday_average_uses_only_four_previous_weeks_and_includes_missing_days()
+    {
+        var asOf = new DateOnly(2026, 10, 12); // Понедельник
+        var sales = Series(asOf, 60);
+        for (int i = 1; i <= 28; i++) sales[asOf.AddDays(-i)] = 100m;
+        sales.Remove(asOf.AddDays(-1));
+        sales[asOf.AddDays(-8)] = 200m;
+        sales[asOf.AddDays(-15)] = 300m;
+        sales[asOf.AddDays(-22)] = 500m;
+        sales[asOf.AddDays(-29)] = 99999m;
+        sales[asOf] = 99999m;
+        var november = SalesForecast.Calculate(Today, sales).Backtest.Months.Last();
+        Assert.Equal(asOf, november.AsOf);
+        // Пять воскресений по (0 + 200 + 300 + 500) / 4, остальные дни по 100.
+        Assert.Equal(3750m, november.FourWeeks);
+        Assert.Equal(2500m, november.Weekly);
+    }
+
+    [Fact]
     public void Monthly_metrics_use_absolute_total_errors_and_include_zero_months()
     {
         var result = new MonthlyBacktest([
-            new(new(2026, 8, 12), new(2026, 9, 1), 0m, 20m, 40m),
-            new(new(2026, 9, 12), new(2026, 10, 1), 200m, 180m, 210m)
+            new(new(2026, 8, 12), new(2026, 9, 1), 0m, 20m, 40m, 10m),
+            new(new(2026, 9, 12), new(2026, 10, 1), 200m, 180m, 210m, 180m)
         ]);
         Assert.Equal(new ForecastErrors(20m, 20m), result.Ridge);
         Assert.Equal(new ForecastErrors(25m, 25m), result.Weekly);
+        Assert.Equal(new ForecastErrors(15m, 15m), result.FourWeeks);
     }
 
     [Fact]
@@ -93,6 +114,7 @@ public class MonthlyBacktestTests
         Assert.Equal(row.Ridge, result.Ridge!.Mae);
         Assert.Null(result.Ridge.Wape);
         Assert.Null(result.Weekly!.Wape);
+        Assert.Null(result.FourWeeks!.Wape);
     }
 
     [Fact]

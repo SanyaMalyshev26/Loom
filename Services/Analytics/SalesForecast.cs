@@ -13,14 +13,17 @@ public sealed record SalesForecast(
 {
     public decimal Total => Days.Sum(d => d.Revenue);
     public DateOnly Start => Today.AddDays(-HistoryDays);
-    public const int MinimumDays = 28;
+    private const int TrainingMonths = 3;
+    private const int BaselineWeeks = 4;
+    public const int MinimumDays = 7 * BaselineWeeks;
     public const int MinimumActive = 7;
 
     private static DateOnly MonthStart(DateOnly date) => new(date.Year, date.Month, 1);
 
-    // Для самой ранней проверки нужны ещё месяц до цели и два месяца обучения.
+    // Обучение заканчивается перед датой расчёта в месяце, предшествующем цели.
+    private static DateOnly TrainingStart(DateOnly target) => target.AddMonths(-1 - TrainingMonths);
     private static DateOnly Earliest(DateOnly today) =>
-        MonthStart(today).AddMonths(-MonthlyBacktest.Limit - 3);
+        TrainingStart(MonthStart(today).AddMonths(-MonthlyBacktest.Limit));
 
     private sealed record Cancellation(DateOnly Sale, decimal Total, DateTime? CancelledAt);
 
@@ -30,8 +33,8 @@ public sealed record SalesForecast(
         var from = Earliest(today);
         if (demo)
         {
-            // Отдельный пример в памяти. Продлеваем ряд назад, сохраняя исходный прогноз.
-            var anchor = MonthStart(today).AddMonths(-2);
+            // Отдельный пример в памяти. Начало обучающего окна задаёт уровень продаж.
+            var anchor = MonthStart(today).AddMonths(-TrainingMonths);
             var example = new Dictionary<DateOnly, decimal>();
             for (var date = from; date < today; date = date.AddDays(1))
             {
@@ -70,24 +73,25 @@ public sealed record SalesForecast(
         bool demo, List<Cancellation> cancellations)
     {
         var target = MonthStart(today).AddMonths(1);
-        var current = TrainingWindow.Create(daily, target.AddMonths(-3), today);
+        var current = TrainingWindow.Create(daily, TrainingStart(target), today);
         var checks = new List<MonthCheck>();
         for (int i = MonthlyBacktest.Limit; i >= 1; i--)
         {
             var month = MonthStart(today).AddMonths(-i);
             // AddMonths ограничивает число последним днём короткого месяца.
             var asOf = today.AddMonths(-i - 1);
-            var train = PastWindow(month.AddMonths(-3), asOf);
+            var train = PastWindow(TrainingStart(month), asOf);
             if (train is not { Ready: true }) continue;
             var predicted = train.Forecast(month);
             decimal actual = predicted.Sum(d => daily.GetValueOrDefault(d.Date));
             decimal weekly = predicted.Sum(d => train.RepeatWeek(d.Date));
-            checks.Add(new(asOf, month, actual, predicted.Sum(d => d.Revenue), weekly));
+            decimal fourWeeks = predicted.Sum(d => train.WeekdayMean(d.Date));
+            checks.Add(new(asOf, month, actual, predicted.Sum(d => d.Revenue), weekly, fourWeeks));
         }
 
         decimal? mae = null, weeklyMae = null;
         var week = today.AddDays(-7);
-        if (current.Ready && PastWindow(target.AddMonths(-3), week) is { Ready: true } previous)
+        if (current.Ready && PastWindow(TrainingStart(target), week) is { Ready: true } previous)
         {
             var predictions = previous.Predict(7);
             decimal Error(Func<int, decimal> predict) => Math.Round(Enumerable.Range(0, 7)
@@ -129,8 +133,14 @@ public sealed record SalesForecast(
             return new(start, asOf, values, values.Count(v => v > 0));
         }
 
-        public decimal RepeatWeek(DateOnly date) =>
-            (decimal)Values[Values.Length - 7 + (date.DayNumber - AsOf.DayNumber) % 7];
+        // Смещение учитывает дни между расчётом и началом целевого месяца.
+        private decimal SameWeekday(DateOnly date, int weeksBack) =>
+            (decimal)Values[Values.Length - 7 * weeksBack + (date.DayNumber - AsOf.DayNumber) % 7];
+
+        public decimal RepeatWeek(DateOnly date) => SameWeekday(date, 1);
+
+        public decimal WeekdayMean(DateOnly date) => Math.Round(Enumerable.Range(1, BaselineWeeks)
+            .Average(week => SameWeekday(date, week)), 2);
 
         public double[] Predict(int days) => new RidgeAutoregression(Start, Values).Predict(Start, Values, days);
 

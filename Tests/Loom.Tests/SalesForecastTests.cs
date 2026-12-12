@@ -22,7 +22,7 @@ public class SalesForecastTests
         sales[Today] = 100000;
         sales[Today.AddDays(1)] = 99999;
         var f = SalesForecast.Calculate(Today, sales);
-        Assert.Equal(new DateOnly(2026, 10, 1), f.Start);
+        Assert.Equal(new DateOnly(2026, 9, 1), f.Start);
         Assert.Equal(new DateOnly(2027, 1, 1), f.Target);
         Assert.Equal(31, f.Days.Count);
         Assert.Equal(new DateOnly(2027, 1, 31), f.Days[^1].Date);
@@ -100,6 +100,7 @@ public class SalesForecastTests
             Assert.Contains("data-checked-months=\"6\"", demo);
             Assert.Contains("Факт и прогноз по месяцам", demo);
             Assert.Contains("WAPE", demo);
+            Assert.Contains("Среднее за 4 недели", demo);
             Assert.False(await db.Orders.AnyAsync());
 
             var today = DateTime.UtcNow.Date;
