@@ -82,13 +82,15 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
                 {
                     File.Delete(path);
                 }
-                catch (IOException) when (attempt < 9)
+                catch (IOException)
                 {
-                    await Task.Delay(100);
+                    if (attempt < 9)
+                        await Task.Delay(100);
                 }
-                catch (UnauthorizedAccessException) when (attempt < 9)
+                catch (UnauthorizedAccessException)
                 {
-                    await Task.Delay(100);
+                    if (attempt < 9)
+                        await Task.Delay(100);
                 }
             }
         }
