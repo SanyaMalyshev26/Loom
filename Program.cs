@@ -9,7 +9,15 @@ using Loom.Services.Images;
 using Loom.Services.StockNotifications;
 
 var resetAdminPassword = args is ["--reset-admin-password", _];
-var builder = WebApplication.CreateBuilder(resetAdminPassword ? [] : args);
+var demo = args is ["--demo"];
+var builder = WebApplication.CreateBuilder(resetAdminPassword || demo ? [] : args);
+if (demo)
+{
+    builder.WebHost.UseUrls("http://127.0.0.1:5220");
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = "Data Source=shop.db.demo";
+    builder.Configuration["Database:ApplyMigrationsOnStartup"] = "true";
+    builder.Configuration["Database:SeedDemoCatalog"] = "true";
+}
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=shop.db"));
@@ -25,18 +33,8 @@ builder.Services.AddHttpClient<IImageProcessingClient, ImageProcessingClient>((s
     }
 
     client.Timeout = TimeSpan.FromSeconds(45);
-});
-builder.Services.AddHttpClient<IAnalyticsProcessingClient, AnalyticsProcessingClient>((services, client) =>
-{
-    var baseUrl = services.GetRequiredService<IConfiguration>()["AnalyticsProcessing:BaseUrl"];
-    if (Uri.TryCreate(baseUrl, UriKind.Absolute, out var analyticsServiceUri) &&
-        (analyticsServiceUri.Scheme == Uri.UriSchemeHttp || analyticsServiceUri.Scheme == Uri.UriSchemeHttps))
-    {
-        client.BaseAddress = analyticsServiceUri;
-    }
-
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { UseCookies = false });
+builder.Services.AddSingleton<IAnalyticsProcessingClient, LocalSalesAnalytics>();
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
@@ -106,7 +104,9 @@ using (var scope = app.Services.CreateScope())
         await roleManager.CreateAsync(new IdentityRole("Admin"));
 
     var adminUsername = app.Configuration["AdminUsername"];
-    if (!string.IsNullOrEmpty(adminUsername))
+    if (demo)
+        await DemoAdmin.PrepareAsync(userManager);
+    else if (!string.IsNullOrEmpty(adminUsername))
     {
         var admin = await userManager.FindByNameAsync(adminUsername);
         if (admin != null && !await userManager.IsInRoleAsync(admin, "Admin"))
@@ -182,7 +182,7 @@ static async Task SeedDemoCatalogAsync(ApplicationDbContext db)
         var sizes = new[] { "XS", "S", "M", "L", "XL" };
         var colors = new[] { "Белый", "Черный", "Синий", "Серый" };
 
-        foreach (var product in catalogSeeds)
+        foreach (var product in await db.Products.AsNoTracking().ToListAsync())
         {
             foreach (var size in sizes)
             {

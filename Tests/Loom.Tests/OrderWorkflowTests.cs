@@ -46,11 +46,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
             await db.Database.MigrateAsync();
 
         _factory = new TestApplicationFactory(connectionString);
-        _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = true,
-            HandleCookies = true
-        });
+        _client = _factory.CreateBrowserClient(true);
 
         using (var scope = _factory.Services.CreateScope())
         {
@@ -729,10 +725,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
             $"Data Source={_databasePath}",
             isAdmin: false,
             isAuthenticated: false);
-        using var anonymousClient = anonymousFactory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        using var anonymousClient = anonymousFactory.CreateBrowserClient(false);
         using var anonymousResponse = await anonymousClient.PostAsync(
             "/Products/1/SizeRecommendation",
             new StringContent("""{"chest":95}""", Encoding.UTF8, "application/json"));
@@ -904,11 +897,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
             $"Data Source={_databasePath}",
             isAdmin: false,
             isAuthenticated: false);
-        using var anonymousClient = anonymousFactory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false,
-            HandleCookies = true
-        });
+        using var anonymousClient = anonymousFactory.CreateBrowserClient(false);
         var cartHtml = await anonymousClient.GetStringAsync("/Cart");
         var tokenMatch = Regex.Match(
             cartHtml,
@@ -990,10 +979,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     public async Task Sales_report_requires_admin_role()
     {
         await using var nonAdminFactory = new TestApplicationFactory($"Data Source={_databasePath}", isAdmin: false);
-        using var nonAdminClient = nonAdminFactory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            AllowAutoRedirect = false
-        });
+        using var nonAdminClient = nonAdminFactory.CreateBrowserClient(false);
 
         var response = await nonAdminClient.GetAsync("/Admin/Analytics/Sales?from=2026-01-01&to=2026-01-01");
         var insightsResponse = await nonAdminClient.GetAsync(
@@ -1009,7 +995,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Sales_insights_sends_only_the_aggregated_report_to_python()
+    public async Task Sales_insights_uses_only_aggregated_data()
     {
         var variantId = await CreateVariantAsync(stock: 2);
         var checkout = await CheckoutAsync(variantId, quantity: 1);
@@ -1100,14 +1086,9 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Analytics_processing_client_posts_aggregates_and_parses_insights()
+    public async Task Local_analytics_handles_single_day_reports()
     {
-        using var handler = new AnalyticsProcessingResponseHandler();
-        using var httpClient = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("http://image-processor:8000/")
-        };
-        var analyticsClient = new AnalyticsProcessingClient(httpClient);
+        var analyticsClient = new LocalSalesAnalytics();
         var report = new SalesReport(
             "2026-10-19",
             "2026-10-19",
@@ -1120,14 +1101,8 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
 
         Assert.Equal("3500.00", result.AverageOrderValue);
         Assert.Equal("insufficient_data", result.RevenueTrend);
-        Assert.Equal(HttpMethod.Post, handler.Method);
-        Assert.Equal(
-            new Uri("http://image-processor:8000/analytics/sales-insights"),
-            handler.RequestUri);
-        Assert.Contains("\"currencyCode\":\"RUB\"", handler.RequestBody);
-        Assert.Contains("\"from\":\"2026-10-19\"", handler.RequestBody);
-        Assert.DoesNotContain("userId", handler.RequestBody);
-        Assert.DoesNotContain("email", handler.RequestBody);
+        Assert.Equal("100.0", result.TopProductsRevenueSharePercent);
+        Assert.Null(result.RevenueChangePercent);
     }
 
     [Fact]
@@ -1782,6 +1757,22 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         bool isAdmin = true,
         bool isAuthenticated = true) : WebApplicationFactory<Program>
     {
+        public HttpClient CreateBrowserClient(bool followRedirects)
+        {
+            try
+            {
+                return CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = followRedirects });
+            }
+            catch (TypeInitializationException ex) when (ex.TypeName == typeof(CookieContainer).FullName &&
+                ex.InnerException?.Message.Contains("GetDomainName") == true)
+            {
+                // Some restricted macOS hosts cannot resolve the local domain.
+                return followRedirects
+                    ? CreateDefaultClient(new Microsoft.AspNetCore.Mvc.Testing.Handlers.RedirectHandler(), new TestCookies())
+                    : CreateDefaultClient(new TestCookies());
+            }
+        }
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
@@ -1871,29 +1862,6 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
             {
                 Content = new StringContent(
                     """{"imageUrl":"/uploads/processed.webp","thumbnailUrl":"/uploads/processed_thumb.webp","width":800,"height":600}""",
-                    Encoding.UTF8,
-                    "application/json")
-            };
-        }
-    }
-
-    private sealed class AnalyticsProcessingResponseHandler : HttpMessageHandler
-    {
-        public HttpMethod? Method { get; private set; }
-        public Uri? RequestUri { get; private set; }
-        public string RequestBody { get; private set; } = "";
-
-        protected override async Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            Method = request.Method;
-            RequestUri = request.RequestUri;
-            RequestBody = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(
-                    """{"currencyCode":"RUB","averageOrderValue":"3500.00","averageDailyRevenue":"3500.00","bestSalesDay":{"date":"2026-10-19","revenue":"3500.00","orders":1,"unitsSold":1},"revenueChangePercent":null,"revenueTrend":"insufficient_data","topProductsRevenueSharePercent":"100.0"}""",
                     Encoding.UTF8,
                     "application/json")
             };
