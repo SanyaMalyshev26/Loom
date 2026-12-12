@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace Loom.Models;
 
@@ -10,7 +10,7 @@ public class Product
     public string Name { get; set; } = "";
     [StringLength(2000)]
     public string? Description { get; set; }
-    [Range(typeof(decimal), "0", "9999999999999999.99")]
+    [Range(typeof(decimal), "0", "9999999999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal Price { get; set; }
     [Range(0, 5)]
     public double Rating { get; set; }
