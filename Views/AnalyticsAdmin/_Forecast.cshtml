@@ -12,11 +12,11 @@
 <section id="forecast" class="bg-white rounded shadow-sm p-3 p-md-4 mb-4" aria-labelledby="forecastTitle" style="scroll-margin-top:5rem">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h2 class="h4 mb-0" id="forecastTitle">Прогноз на @month</h2>
-        <a class="btn btn-sm btn-outline-light" href="@link">@(f.Demo ? "Вернуться к данным магазина" : "Показать демопример")</a>
+        <a class="btn btn-sm btn-outline-light" href="@link">@(f.Demo ? "Вернуться к заказам из базы" : "Показать демопример")</a>
     </div>
     @if (f.Demo)
     {
-        <p class="alert alert-warning py-2">Прогноз построен на вымышленных продажах. В остальных разделах показаны данные магазина.</p>
+        <p class="alert alert-warning py-2">Прогноз построен на вымышленных продажах. Остальные разделы используют заказы из базы.</p>
     }
     @if (f.Days.Count == 0)
     {

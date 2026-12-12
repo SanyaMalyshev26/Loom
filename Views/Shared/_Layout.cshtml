@@ -55,6 +55,10 @@ else
     </nav>
 </header>
 
+@if (Configuration["Demo:Enabled"] == "true")
+{
+    <div class="container small text-muted pt-3">Учебный магазин · История заказов сгенерирована для демонстрации</div>
+}
 @RenderBody()
 
 <footer class="store-footer">

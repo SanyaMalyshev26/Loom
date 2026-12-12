@@ -9,12 +9,15 @@ using Loom.Services.Images;
 using Loom.Services.StockNotifications;
 
 var resetAdminPassword = args is ["--reset-admin-password", _];
-var demo = args is ["--demo"];
+var resetDemo = args is ["--demo-reset"];
+var demo = resetDemo || args is ["--demo"];
 var builder = WebApplication.CreateBuilder(resetAdminPassword || demo ? [] : args);
 if (demo)
 {
+    if (resetDemo) DemoSalesHistory.Archive();
+    builder.Configuration["Demo:Enabled"] = "true";
     builder.WebHost.UseUrls("http://127.0.0.1:5220");
-    builder.Configuration["ConnectionStrings:DefaultConnection"] = "Data Source=shop.db.demo";
+    builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={DemoSalesHistory.Database}";
     builder.Configuration["Database:ApplyMigrationsOnStartup"] = "true";
     builder.Configuration["Database:SeedDemoCatalog"] = "true";
 }
@@ -115,6 +118,8 @@ using (var scope = app.Services.CreateScope())
 
     if (app.Configuration.GetValue<bool>("Database:SeedDemoCatalog"))
         await SeedDemoCatalogAsync(db);
+    if (demo)
+        await DemoSalesHistory.SeedAsync(db, DateTime.UtcNow.Date);
 }
 
 static async Task SeedDemoCatalogAsync(ApplicationDbContext db)
