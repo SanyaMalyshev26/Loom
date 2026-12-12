@@ -97,6 +97,9 @@ public class SalesForecastTests
             Assert.Contains("Прогноз построен на вымышленных продажах", demo);
             Assert.Contains("временно недоступны", demo);
             Assert.Contains("data-forecast-total", demo);
+            Assert.Contains("data-checked-months=\"6\"", demo);
+            Assert.Contains("Факт и прогноз по месяцам", demo);
+            Assert.Contains("WAPE", demo);
             Assert.False(await db.Orders.AnyAsync());
 
             var today = DateTime.UtcNow.Date;
@@ -112,6 +115,8 @@ public class SalesForecastTests
             var real = WebUtility.HtmlDecode(await client.GetStringAsync(page));
             int total = DateTime.DaysInMonth(today.AddMonths(1).Year, today.AddMonths(1).Month) * 100;
             Assert.Contains($"data-forecast-total=\"{total}\"", real);
+            Assert.Contains("Для проверки нужен завершённый месяц", real);
+            Assert.DoesNotContain("data-checked-months", real);
             Assert.DoesNotContain("Прогноз построен на вымышленных продажах", real);
         }
         finally

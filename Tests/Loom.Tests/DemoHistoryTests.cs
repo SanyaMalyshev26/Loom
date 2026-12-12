@@ -58,6 +58,13 @@ public class DemoHistoryTests
             var forecast = await SalesForecast.LoadAsync(db, DateOnly.FromDateTime(today), false, CancellationToken.None);
             Assert.Equal(30, forecast.Days.Count);
             Assert.True(forecast.Total > 0);
+            Assert.Equal(MonthlyBacktest.Limit, forecast.Backtest.Months.Count);
+            foreach (var row in forecast.Backtest.Months)
+            {
+                var actual = orders.Where(o => o.Status != OrderStatuses.Cancelled &&
+                    o.CreatedAt.Year == row.Month.Year && o.CreatedAt.Month == row.Month.Month).Sum(o => o.Total);
+                Assert.Equal(actual, row.Actual);
+            }
         }
         finally { dir.Delete(true); }
     }
