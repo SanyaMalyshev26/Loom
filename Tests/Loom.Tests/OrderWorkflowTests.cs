@@ -76,8 +76,21 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         foreach (var suffix in new[] { "", "-shm", "-wal", "-journal" })
         {
             var path = _databasePath + suffix;
-            if (File.Exists(path))
-                File.Delete(path);
+            for (var attempt = 0; attempt < 10 && File.Exists(path); attempt++)
+            {
+                try
+                {
+                    File.Delete(path);
+                }
+                catch (IOException) when (attempt < 9)
+                {
+                    await Task.Delay(100);
+                }
+                catch (UnauthorizedAccessException) when (attempt < 9)
+                {
+                    await Task.Delay(100);
+                }
+            }
         }
     }
 
