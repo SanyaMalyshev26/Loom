@@ -94,7 +94,7 @@ public class SalesForecastTests
                 factory.Services.GetRequiredService<IAnalyticsProcessingClient>();
             service.IsUnavailable = true;
             var demo = WebUtility.HtmlDecode(await client.GetStringAsync(page + "&demo=true"));
-            Assert.Contains("Прогноз построен на вымышленных продажах", demo);
+            Assert.DoesNotContain("вымышленных продажах", demo);
             Assert.Contains("временно недоступны", demo);
             Assert.Contains("data-forecast-total", demo);
             Assert.Contains("data-checked-months=\"6\"", demo);

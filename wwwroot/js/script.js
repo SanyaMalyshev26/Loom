@@ -31,14 +31,50 @@ function normalizeColor(value) {
         .replace(/ё/g, 'е');
 }
 
+function illustrationColorClass(color) {
+    const normalized = normalizeColor(color);
+    if (normalized.includes('бел')) return 'garment-color-white';
+    if (normalized.includes('черн')) return 'garment-color-black';
+    if (normalized.includes('син')) return 'garment-color-blue';
+    if (normalized.includes('сер')) return 'garment-color-gray';
+    return 'garment-color-beige';
+}
+
+function updateIllustration(card, color) {
+    const image = card.querySelector('.product-illustration');
+    if (!image) return;
+    image.classList.remove('garment-color-white', 'garment-color-black', 'garment-color-blue', 'garment-color-gray', 'garment-color-beige');
+    image.classList.add(illustrationColorClass(color));
+}
+
 function updateCartBadge() {
     const badge = document.getElementById('cart-count');
     if (!badge) return;
     badge.textContent = window.cart.reduce((sum, item) => sum + Number(item.qty || 0), 0);
 }
 
+function animateCartAddition(card) {
+    const target = document.querySelector('.store-cart');
+    if (!target || !card) return;
+    const source = card.querySelector('.product-illustration, .product-image img, .product-artwork img');
+    const start = source?.getBoundingClientRect() ?? card.getBoundingClientRect();
+    const end = target.getBoundingClientRect();
+    const flight = source?.cloneNode(true) ?? document.createElement('div');
+    flight.classList.add('cart-flight');
+    Object.assign(flight.style, { left: `${start.left}px`, top: `${start.top}px`, transform: 'scale(1)', opacity: '1' });
+    document.body.appendChild(flight);
+    requestAnimationFrame(() => {
+        Object.assign(flight.style, { left: `${end.left + end.width / 2 - 36}px`, top: `${end.top + end.height / 2 - 36}px`, transform: 'scale(.2)', opacity: '0' });
+    });
+    flight.addEventListener('transitionend', () => flight.remove(), { once: true });
+    target.classList.remove('cart-bump');
+    void target.offsetWidth;
+    target.classList.add('cart-bump');
+}
+
 function markSelectedColor(card, color) {
     card.dataset.selectedColor = color;
+    updateIllustration(card, color);
     card.querySelectorAll('.color-swatch').forEach(swatch => {
         const selected = normalizeColor(swatch.dataset.color) === normalizeColor(color);
         swatch.classList.toggle('selected', selected);
@@ -81,6 +117,8 @@ function syncVariant(card) {
 }
 
 document.querySelectorAll('.product-card').forEach(card => {
+    const firstSwatch = card.querySelector('.color-swatch');
+    if (firstSwatch) markSelectedColor(card, firstSwatch.dataset.color);
     card.querySelectorAll('.color-swatch').forEach(swatch => {
         swatch.addEventListener('click', () => {
             markSelectedColor(card, swatch.dataset.color);
@@ -160,6 +198,7 @@ document.querySelectorAll('.add-to-cart').forEach(button => {
         }
         localStorage.setItem('cart', JSON.stringify(window.cart));
         updateCartBadge();
+        animateCartAddition(card);
         button.textContent = '✓ Добавлено';
         clearTimeout(feedbackTimer);
         feedbackTimer = setTimeout(() => button.textContent = originalText, 800);

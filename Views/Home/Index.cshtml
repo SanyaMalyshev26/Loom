@@ -116,7 +116,7 @@ else
                     var sizes = variants.Select(variant => variant.Size).Distinct(StringComparer.OrdinalIgnoreCase);
                     <div class="col-12 col-sm-6 col-lg-3">
                         <div class="card h-100 product-card">
-                            <a href="/Products/@product.Id" class="product-image" aria-label="@product.Name">
+                            <a href="/Products/@product.Id" class="product-image" data-illustration-color="@(colors.FirstOrDefault() ?? "")" aria-label="@product.Name">
                                 @if (illustration != null) { <img src="@Url.Content(illustration)" class="product-illustration" alt="" loading="lazy"> }
                                 else if (ProductArtwork.UsesPlaceholder(product.ImageUrl)) { <span class="product-image-placeholder">@product.Name</span> }
                                 else { <img src="@product.ImageUrl" alt="@product.Name" loading="lazy"> }

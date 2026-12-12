@@ -14,7 +14,7 @@
 
 <main class="container my-5">
     <nav aria-label="Навигация">
-        <a href="/?catalog=true#catalog" class="btn btn-link px-0">← Вернуться в каталог</a>
+        <a href="/?catalog=true#catalog" class="btn btn-outline-secondary">← В каталог</a>
     </nav>
 
     @if (TempData["Message"] != null)
@@ -30,7 +30,7 @@
         <div class="col-md-6">
             @if (illustration != null)
             {
-                <div class="product-artwork">
+                <div class="product-artwork" data-illustration-color="@(colors.FirstOrDefault() ?? "")">
                     <img src="@Url.Content(illustration)" alt="@Model.Name — контурная иллюстрация">
                 </div>
             }
