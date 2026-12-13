@@ -35,7 +35,7 @@
                     @foreach (var day in f.Days)
                     {
                         var height = (100 * day.Revenue / peak).ToString("0.##", CultureInfo.InvariantCulture);
-                        <div class="forecast-bar" title="@day.Date.ToString("dd.MM") · @Money(day.Revenue)" style="flex:1;background:var(--loom-accent);border-radius:3px 3px 0 0;height:@(height)%"></div>
+                        <div class="forecast-bar" title="@day.Date.ToString("dd.MM") · @Money(day.Revenue)" data-date="@day.Date.ToString("dd.MM")" data-value="@Money(day.Revenue)" style="flex:1;background:var(--loom-accent);border-radius:3px 3px 0 0;height:@(height)%"></div>
                     }
                 </div>
                 <div class="d-flex justify-content-between small text-muted mt-1">
