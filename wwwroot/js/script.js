@@ -174,6 +174,24 @@ document.querySelectorAll('.product-card').forEach(card => {
     }
 });
 
+document.querySelectorAll('.forecast-comparison').forEach(table => {
+    const marker = table.closest('.comparison-table-wrap')?.querySelector('.comparison-marker');
+    table.addEventListener('pointerover', event => {
+        const cell = event.target.closest('th, td');
+        if (!cell || !table.contains(cell)) return;
+        const column = cell.cellIndex;
+        table.style.setProperty('--comparison-column', String(column));
+        marker?.style.setProperty('--comparison-column', String(column));
+        table.querySelectorAll('.comparison-hover').forEach(item => item.classList.remove('comparison-hover'));
+        table.querySelectorAll(`tr > :nth-child(${column + 1})`).forEach(item => item.classList.add('comparison-hover'));
+        marker?.classList.add('is-visible');
+    });
+    table.addEventListener('pointerleave', () => {
+        table.querySelectorAll('.comparison-hover').forEach(item => item.classList.remove('comparison-hover'));
+        marker?.classList.remove('is-visible');
+    });
+});
+
 document.querySelectorAll('.add-to-cart').forEach(button => {
     const originalText = button.textContent;
     let feedbackTimer;

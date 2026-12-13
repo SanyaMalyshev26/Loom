@@ -71,8 +71,9 @@
                 Проверено месяцев: @f.Backtest.Months.Count из @MonthlyBacktest.Limit.
                 Наименьшая средняя ошибка — <strong>@Money(best)</strong> (@string.Join(", ", leaders)).
             </p>
-            <div class="table-responsive">
-                <table class="table table-sm align-middle mb-2">
+            <div class="table-responsive comparison-table-wrap">
+                <span class="comparison-marker" aria-hidden="true"></span>
+                <table class="table table-sm align-middle mb-2 forecast-comparison">
                     <thead><tr><th>Метод</th><th class="text-end">MAE за месяц</th><th class="text-end">WAPE</th></tr></thead>
                     <tbody>
                     @foreach (var method in methods)
