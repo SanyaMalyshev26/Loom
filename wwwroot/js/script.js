@@ -44,7 +44,8 @@ function paletteForColor(color) {
     if (name.includes('черн')) return garmentPalette.черный;
     if (name.includes('син')) return garmentPalette.синий;
     if (name.includes('сер')) return garmentPalette.серый;
-    return garmentPalette.бежевый;
+    if (name.includes('беж') || name.includes('песоч') || name.includes('крем')) return garmentPalette.бежевый;
+    return null;
 }
 async function updateIllustration(card, color) {
     const image = card.querySelector('.product-illustration');
@@ -59,7 +60,9 @@ async function updateIllustration(card, color) {
         }));
         const svg = await artworkSources.get(source);
         if (image.dataset.requestedColor !== requested) return;
-        const [light, dark, detail] = paletteForColor(color);
+        const palette = paletteForColor(color);
+        if (!palette) { image.src = source; return; }
+        const [light, dark, detail] = palette;
         const recolored = svg.replaceAll('#28241e', light).replaceAll('#151311', dark)
             .replaceAll('#c8b89a', detail).replaceAll('#a39680', detail);
         image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(recolored)}`;
