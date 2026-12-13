@@ -31,6 +31,7 @@
                 <div class="small text-muted mb-2">Выручка по дням · максимум @Money(peak)</div>
                 <div class="forecast-chart d-flex align-items-end border-bottom" style="height:112px;gap:3px" role="img" aria-label="Прогноз дневной выручки. Значения приведены в таблице ниже.">
                     <span class="forecast-chart-marker" aria-hidden="true"></span>
+                    <span class="forecast-tooltip" role="status" aria-live="polite"></span>
                     @foreach (var day in f.Days)
                     {
                         var height = (100 * day.Revenue / peak).ToString("0.##", CultureInfo.InvariantCulture);

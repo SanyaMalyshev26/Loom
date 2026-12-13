@@ -194,6 +194,7 @@ document.querySelectorAll('.forecast-comparison').forEach(table => {
 
 document.querySelectorAll('.forecast-chart').forEach(chart => {
     const marker = chart.querySelector('.forecast-chart-marker');
+    const tooltip = chart.querySelector('.forecast-tooltip');
     chart.querySelectorAll('.forecast-bar').forEach(bar => {
         bar.addEventListener('pointerenter', () => {
             chart.querySelectorAll('.forecast-bar-active').forEach(item => item.classList.remove('forecast-bar-active'));
@@ -204,11 +205,17 @@ document.querySelectorAll('.forecast-chart').forEach(chart => {
                 marker.style.left = `${barBox.left - chartBox.left + barBox.width / 2}px`;
                 marker.classList.add('is-visible');
             }
+            if (tooltip) {
+                tooltip.textContent = `${bar.dataset.date} · ${bar.dataset.value}`;
+                tooltip.style.left = `${barBox.left - chartBox.left + barBox.width / 2}px`;
+                tooltip.classList.add('is-visible');
+            }
         });
     });
     chart.addEventListener('pointerleave', () => {
         chart.querySelectorAll('.forecast-bar-active').forEach(item => item.classList.remove('forecast-bar-active'));
         marker?.classList.remove('is-visible');
+        tooltip?.classList.remove('is-visible');
     });
 });
 
