@@ -244,6 +244,12 @@ a, a:hover { color: var(--loom-accent); }
 .comparison-marker.is-visible { opacity: 1; animation: comparison-marker-flow 1s linear infinite; }
 @keyframes comparison-cell-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes comparison-marker-flow { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.forecast-chart { position: relative; }
+.forecast-bar { position: relative; z-index: 1; transform-origin: bottom; transition: transform 220ms cubic-bezier(.2,.8,.2,1), filter 220ms ease, box-shadow 220ms ease; }
+.forecast-bar:hover, .forecast-bar.forecast-bar-active { z-index: 3; transform: scaleY(1.08); filter: brightness(1.25) saturate(1.15); box-shadow: 0 0 1rem rgba(200,184,154,.5); }
+.forecast-chart-marker { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 2px; opacity: 0; background: linear-gradient(180deg, transparent, var(--loom-accent), transparent); box-shadow: 0 0 .75rem rgba(200,184,154,.75); pointer-events: none; transition: left 180ms ease, opacity 180ms ease; }
+.forecast-chart-marker.is-visible { opacity: 1; animation: forecast-marker-pulse 900ms ease-in-out infinite alternate; }
+@keyframes forecast-marker-pulse { from { opacity: .45; } to { opacity: 1; } }
 .text-muted, .text-secondary { color: var(--loom-muted) !important; }
 .text-dark { color: var(--loom-text) !important; }
 .border, .table, .nav-tabs { border-color: var(--loom-line) !important; }

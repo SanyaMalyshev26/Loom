@@ -192,6 +192,26 @@ document.querySelectorAll('.forecast-comparison').forEach(table => {
     });
 });
 
+document.querySelectorAll('.forecast-chart').forEach(chart => {
+    const marker = chart.querySelector('.forecast-chart-marker');
+    chart.querySelectorAll('.forecast-bar').forEach(bar => {
+        bar.addEventListener('pointerenter', () => {
+            chart.querySelectorAll('.forecast-bar-active').forEach(item => item.classList.remove('forecast-bar-active'));
+            bar.classList.add('forecast-bar-active');
+            const chartBox = chart.getBoundingClientRect();
+            const barBox = bar.getBoundingClientRect();
+            if (marker) {
+                marker.style.left = `${barBox.left - chartBox.left + barBox.width / 2}px`;
+                marker.classList.add('is-visible');
+            }
+        });
+    });
+    chart.addEventListener('pointerleave', () => {
+        chart.querySelectorAll('.forecast-bar-active').forEach(item => item.classList.remove('forecast-bar-active'));
+        marker?.classList.remove('is-visible');
+    });
+});
+
 document.querySelectorAll('.add-to-cart').forEach(button => {
     const originalText = button.textContent;
     let feedbackTimer;
