@@ -31,7 +31,7 @@
             @if (illustration != null)
             {
                 <div class="product-artwork" data-illustration-color="@(colors.FirstOrDefault() ?? "")">
-                    <img src="@Url.Content(illustration)" alt="@Model.Name — контурная иллюстрация">
+                    <img src="@Url.Content(illustration)" class="product-illustration" alt="@Model.Name — иллюстрация">
                 </div>
             }
             else if (!ProductArtwork.UsesPlaceholder(Model.ImageUrl))

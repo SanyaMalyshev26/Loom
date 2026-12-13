@@ -30,35 +30,40 @@ function normalizeColor(value) {
         .toLowerCase()
         .replace(/ё/g, 'е');
 }
-function illustrationColorClass(color) {
-    const normalized = normalizeColor(color);
-    if (normalized.includes('бел')) return 'garment-color-white';
-    if (normalized.includes('черн')) return 'garment-color-black';
-    if (normalized.includes('син')) return 'garment-color-blue';
-    if (normalized.includes('сер')) return 'garment-color-gray';
-    return 'garment-color-beige';
+const artworkSources = new Map();
+const garmentPalette = {
+    белый: ['#f5f2e9', '#cbc7bf', '#77716c'],
+    черный: ['#383735', '#151515', '#a69d91'],
+    синий: ['#42638d', '#192d4a', '#a3b9d1'],
+    серый: ['#929394', '#494c50', '#d2d0c9'],
+    бежевый: ['#c5ad8b', '#816b53', '#e1d1b8']
+};
+function paletteForColor(color) {
+    const name = normalizeColor(color);
+    if (name.includes('бел')) return garmentPalette.белый;
+    if (name.includes('черн')) return garmentPalette.черный;
+    if (name.includes('син')) return garmentPalette.синий;
+    if (name.includes('сер')) return garmentPalette.серый;
+    return garmentPalette.бежевый;
 }
-function updateIllustration(card, color) {
+async function updateIllustration(card, color) {
     const image = card.querySelector('.product-illustration');
     if (!image) return;
-    image.classList.remove('garment-color-white', 'garment-color-black', 'garment-color-blue', 'garment-color-gray', 'garment-color-beige');
-    image.classList.add(illustrationColorClass(color));
-}
-
-function illustrationColorClass(color) {
-    const normalized = normalizeColor(color);
-    if (normalized.includes('бел')) return 'garment-color-white';
-    if (normalized.includes('черн')) return 'garment-color-black';
-    if (normalized.includes('син')) return 'garment-color-blue';
-    if (normalized.includes('сер')) return 'garment-color-gray';
-    return 'garment-color-beige';
-}
-
-function updateIllustration(card, color) {
-    const image = card.querySelector('.product-illustration');
-    if (!image) return;
-    image.classList.remove('garment-color-white', 'garment-color-black', 'garment-color-blue', 'garment-color-gray', 'garment-color-beige');
-    image.classList.add(illustrationColorClass(color));
+    const source = image.dataset.artworkSource || image.getAttribute('src');
+    image.dataset.artworkSource = source;
+    const requested = image.dataset.requestedColor = normalizeColor(color);
+    try {
+        if (!artworkSources.has(source)) artworkSources.set(source, fetch(source).then(response => {
+            if (!response.ok) throw new Error('Artwork unavailable');
+            return response.text();
+        }));
+        const svg = await artworkSources.get(source);
+        if (image.dataset.requestedColor !== requested) return;
+        const [light, dark, detail] = paletteForColor(color);
+        const recolored = svg.replaceAll('#28241e', light).replaceAll('#151311', dark)
+            .replaceAll('#c8b89a', detail).replaceAll('#a39680', detail);
+        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(recolored)}`;
+    } catch { /* Keep the original illustration if it cannot be loaded. */ }
 }
 
 function updateCartBadge() {
