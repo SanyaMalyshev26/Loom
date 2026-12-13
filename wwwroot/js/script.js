@@ -30,6 +30,20 @@ function normalizeColor(value) {
         .toLowerCase()
         .replace(/ё/g, 'е');
 }
+function illustrationColorClass(color) {
+    const normalized = normalizeColor(color);
+    if (normalized.includes('бел')) return 'garment-color-white';
+    if (normalized.includes('черн')) return 'garment-color-black';
+    if (normalized.includes('син')) return 'garment-color-blue';
+    if (normalized.includes('сер')) return 'garment-color-gray';
+    return 'garment-color-beige';
+}
+function updateIllustration(card, color) {
+    const image = card.querySelector('.product-illustration');
+    if (!image) return;
+    image.classList.remove('garment-color-white', 'garment-color-black', 'garment-color-blue', 'garment-color-gray', 'garment-color-beige');
+    image.classList.add(illustrationColorClass(color));
+}
 
 function illustrationColorClass(color) {
     const normalized = normalizeColor(color);

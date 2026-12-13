@@ -26,7 +26,6 @@
                 <div class="small text-muted">Прогноз выручки за месяц</div>
                 <div class="fs-2 fw-semibold" data-forecast-total="@f.Total.ToString(CultureInfo.InvariantCulture)">@Money(f.Total)</div>
                 <p class="mb-1">В среднем @Money(f.Total / f.Days.Count) в день</p>
-                <div class="small text-muted">История с @f.Start.ToString("dd.MM.yyyy") по @f.Today.AddDays(-1).ToString("dd.MM.yyyy") (UTC)</div>
             </div>
             <div class="col-lg-7">
                 <div class="small text-muted mb-2">Выручка по дням · максимум @Money(peak)</div>
@@ -85,20 +84,11 @@
                     </tbody>
                 </table>
             </div>
-            <p class="small text-muted mb-1">MAE показывает, на сколько рублей в среднем прогноз отличается от факта.
-                WAPE — сумма абсолютных ошибок в процентах от общей выручки. Чем меньше, тем лучше.</p>
             @if (ridge.Wape is null)
             {
-                <p class="small mb-1">За проверенные месяцы выручка равна нулю, поэтому WAPE не определена.</p>
             }
-            <p class="small text-muted mb-1">Прогноз на следующий месяц всегда строит Ridge. Результаты проверки относятся только к прошлым месяцам.</p>
             <details class="mt-2 small">
                 <summary>Факт и прогноз по месяцам</summary>
-                <p class="mt-2 mb-1">Для каждого месяца заново обучаем Ridge на данных до даты расчёта.
-                    «Повтор недели» берёт последнюю известную сумму за тот же день недели.
-                    «Среднее за 4 недели» берёт среднее четырёх таких сумм, включая нули.</p>
-                <p class="text-muted">Под месяцем указана дата расчёта по UTC, под каждым прогнозом — абсолютная ошибка.
-                    <span class="d-md-none">Прокрутите таблицу вправо, чтобы увидеть все методы.</span></p>
                 <div class="table-responsive">
                     <table class="table table-sm text-end text-nowrap mb-0">
                         <thead><tr><th class="text-start">Месяц</th><th>Факт</th>
@@ -124,24 +114,5 @@
         {
             <p class="text-muted small mb-0">Для проверки нужен завершённый месяц и достаточная история до даты расчёта в предыдущем месяце.</p>
         }
-        @if (f.Backtest.Months.Count < MonthlyBacktest.Limit)
-        {
-            <p class="text-muted small mt-1 mb-0">Пропускаем периоды, если на дату расчёта было меньше @SalesForecast.MinimumDays дней истории,
-                меньше @SalesForecast.MinimumActive дней с выручкой или неизвестна дата отмены заказа в обучающем периоде.</p>
-        }
-        @if (f.ValidationMae is decimal error && f.WeeklyMae is decimal baseline)
-        {
-            <details class="mt-2 small">
-                <summary>Дополнительно · ошибка за день на последней неделе</summary>
-                <p class="mb-0 mt-1">MAE за последние 7 полных дней: Ridge — @Money(error) в день, повтор недели — @Money(baseline) в день.</p>
-            </details>
-        }
     </div>
-    <details class="mt-3 small">
-        <summary>Как рассчитывается прогноз</summary>
-        <p class="mt-2 mb-1">Модель Ridge учитывает день недели, выручку вчера и неделю назад, среднее за 7 и 14 дней.
-            Для каждого нового дня она использует и предыдущие прогнозы. В сумму входят только дни следующего месяца.</p>
-        <p class="text-muted mb-0">Для прогноза берём три прошлых месяца и прошедшие дни текущего месяца по UTC. Фильтр отчёта этот период не меняет.
-            Считаем и оплаченные, и неоплаченные заказы. Отменённые не входят в расчёт. Модель не знает о будущих скидках и поставках.</p>
-    </details>
 </section>
