@@ -486,6 +486,10 @@ $RECYCLE.BIN/
 
 shop.db*
 
+# Local test logs and one-off UI patches
+/test-*.txt
+/loom-ui-*.patch
+
 # Local Docker configuration
 .env
 .env.*
