@@ -205,7 +205,7 @@ a, a:hover { color: var(--loom-accent); }
     filter: none;
     transition: filter 180ms ease, transform 200ms ease;
 }
-.garment-color-white { filter: brightness(0) invert(1) !important; }
+.garment-color-white { filter: invert(1) brightness(.92) contrast(.82) saturate(.2) !important; }
 .garment-color-black { filter: brightness(.55) saturate(.8) !important; }
 .garment-color-blue { filter: hue-rotate(175deg) saturate(1.45) brightness(.95) !important; }
 .garment-color-gray { filter: grayscale(1) brightness(1.45) !important; }
