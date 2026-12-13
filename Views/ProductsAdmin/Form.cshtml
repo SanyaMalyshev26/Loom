@@ -20,6 +20,29 @@
             <input type="text" class="form-control" name="Name" value="@Model.Name" required>
         </div>
 
+        <div class="col-md-6">
+            <label class="form-label" for="productCategory">Категория</label>
+            <select id="productCategory" name="Category" class="form-select" required>
+                <option value="">Выберите категорию</option>
+                @foreach (var category in Loom.Models.ProductCatalog.Categories)
+                {
+                    <option value="@category.Code" selected="@(Model.Category == category.Code)">@category.Name</option>
+                }
+            </select>
+            <span class="text-danger" asp-validation-for="Category"></span>
+        </div>
+
+        <div class="col-md-6">
+            <label class="form-label" for="productGender">Коллекция</label>
+            <select id="productGender" name="Gender" class="form-select" required>
+                @foreach (var collection in Loom.Models.ProductCatalog.Collections)
+                {
+                    <option value="@collection.Code" selected="@(Model.Gender == collection.Code)">@collection.Name</option>
+                }
+            </select>
+            <span class="text-danger" asp-validation-for="Gender"></span>
+        </div>
+
         <div class="col-12">
             <label class="form-label">Описание</label>
             <textarea class="form-control" name="Description" rows="3">@Model.Description</textarea>

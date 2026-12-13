@@ -34,7 +34,7 @@ public class HomeController : Controller
         if (page < 1 || search?.Length > 120 || size?.Length > 32 ||
             sort is not ("featured" or "price-asc" or "price-desc" or "rating") ||
             gender is not (null or "" or "men" or "women") ||
-            category is not (null or "" or "outerwear" or "jeans" or "trousers" or "hoodies" or "tops" or "knitwear" or "shirts" or "underwear" or "socks"))
+            (category is not (null or "") && !ProductCatalog.Categories.Any(item => item.Code == category)))
         {
             return BadRequest();
         }
@@ -48,6 +48,11 @@ public class HomeController : Controller
         var query = _db.Products
             .AsNoTracking()
             .AsQueryable();
+
+        if (!string.IsNullOrEmpty(gender))
+            query = query.Where(product => product.Gender == gender || product.Gender == "unisex");
+        if (!string.IsNullOrEmpty(category))
+            query = query.Where(product => product.Category == category);
 
         if (!string.IsNullOrEmpty(size))
         {
@@ -73,26 +78,6 @@ public class HomeController : Controller
                     product.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     product.Description?.Contains(search, StringComparison.OrdinalIgnoreCase) == true)
                 .ToList();
-        }
-
-        if (!string.IsNullOrEmpty(category))
-        {
-            var terms = category switch
-            {
-                "outerwear" => new[] { "куртк", "пальто", "пухов", "ветров", "coat", "jacket" },
-                "jeans" => new[] { "джинс", "jeans" },
-                "trousers" => new[] { "брюк", "штан", "trouser", "pants" },
-                "hoodies" => new[] { "худи", "свитшот", "толстов", "hoodie", "sweatshirt" },
-                "tops" => new[] { "футбол", "лонгслив", "tee", "t-shirt", "longsleeve" },
-                "knitwear" => new[] { "свитер", "джемпер", "кардиган", "knit", "sweater" },
-                "shirts" => new[] { "рубаш", "shirt" },
-                "underwear" => new[] { "бель", "трус", "боксёр", "underwear" },
-                "socks" => new[] { "носк", "sock" },
-                _ => Array.Empty<string>()
-            };
-            products = products.Where(product => terms.Any(term =>
-                product.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                product.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToList();
         }
 
         products = sort switch

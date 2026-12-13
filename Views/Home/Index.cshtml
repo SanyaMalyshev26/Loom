@@ -6,12 +6,7 @@
     ViewData["Title"] = "Главная";
     var storeName = Configuration["Store:Name"] ?? "Loom";
     var currencyCulture = CultureInfo.GetCultureInfo(Configuration["Store:Culture"] ?? "ru-RU");
-    var categories = new[] {
-        ("outerwear", "Верхняя одежда"), ("jeans", "Джинсы"), ("trousers", "Брюки"),
-        ("hoodies", "Худи и свитшоты"), ("tops", "Футболки и лонгсливы"),
-        ("knitwear", "Свитеры и джемперы"), ("shirts", "Рубашки"),
-        ("underwear", "Нижнее бельё"), ("socks", "Носки")
-    };
+    var categories = ProductCatalog.Categories;
     var hasSelection = !string.IsNullOrEmpty(Model.Gender);
 }
 @if (!Model.ShowProducts && !hasSelection)

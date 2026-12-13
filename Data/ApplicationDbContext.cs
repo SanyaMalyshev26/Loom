@@ -120,10 +120,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
             .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<Product>().HasData(
-            new Product { Id = 1, Name = "Джинсы",   Price = 3500,  Rating = 3.9 },
-            new Product { Id = 2, Name = "Куртка",   Price = 12900, Rating = 4.1 },
-            new Product { Id = 3, Name = "Футболка", Price = 1100,  Rating = 4.9 },
-            new Product { Id = 4, Name = "Свитер",   Price = 2990,  Rating = 4.75 }
+            new Product { Id = 1, Name = "Джинсы", Category = "jeans", Price = 3500, Rating = 3.9 },
+            new Product { Id = 2, Name = "Куртка", Category = "outerwear", Price = 12900, Rating = 4.1 },
+            new Product { Id = 3, Name = "Футболка", Category = "tops", Price = 1100, Rating = 4.9 },
+            new Product { Id = 4, Name = "Свитер", Category = "knitwear", Price = 2990, Rating = 4.75 }
         );
     }
 }

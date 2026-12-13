@@ -161,6 +161,26 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Catalog_uses_saved_category_and_collection_instead_of_product_name()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var jacket = await db.Products.SingleAsync(item => item.Id == 2);
+            jacket.Name = "Носки с неожиданным названием";
+            jacket.Gender = "women";
+            await db.SaveChangesAsync();
+        }
+
+        var womenOuterwear = await _client.GetStringAsync("/?gender=women&category=outerwear");
+        var menOuterwear = await _client.GetStringAsync("/?gender=men&category=outerwear");
+        var womenSocks = await _client.GetStringAsync("/?gender=women&category=socks");
+        Assert.Contains("href=\"/Products/2\"", womenOuterwear);
+        Assert.DoesNotContain("href=\"/Products/2\"", menOuterwear);
+        Assert.DoesNotContain("href=\"/Products/2\"", womenSocks);
+    }
+
+    [Fact]
     public async Task Catalog_filters_by_search_size_and_available_stock()
     {
         await CreateVariantAsync(stock: 2, size: "M");
@@ -1279,6 +1299,16 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.OK, unsafeImageUrl.StatusCode);
 
+        var invalidCategory = await PostFormAsync("/Admin/Products/Create", new Dictionary<string, string>
+        {
+            ["Name"] = "Invalid category",
+            ["Category"] = "unknown",
+            ["Gender"] = "men",
+            ["Price"] = "100",
+            ["Rating"] = "4"
+        });
+        Assert.Equal(HttpStatusCode.OK, invalidCategory.StatusCode);
+
         var invalidVariant = await PostFormAsync("/Admin/Products/1/Variants", new Dictionary<string, string>
         {
             ["Sku"] = "INVALID-STOCK",
@@ -1301,6 +1331,8 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         {
             ["Id"] = "1000",
             ["Name"] = "Clean product",
+            ["Category"] = "outerwear",
+            ["Gender"] = "women",
             ["Price"] = "1250",
             ["Rating"] = "4",
             ["ImageUrl"] = "/images/clean-product.jpg",
@@ -1315,6 +1347,7 @@ public sealed class OrderWorkflowTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Equal(5, await db.Products.CountAsync());
         Assert.Contains(await db.Products.ToListAsync(), product => product.Name == "Clean product");
+        Assert.Contains(await db.Products.ToListAsync(), product => product.Name == "Clean product" && product.Category == "outerwear" && product.Gender == "women");
         Assert.DoesNotContain(await db.Products.ToListAsync(), product => product.Id == 1000);
         var variants = await db.ProductVariants.ToListAsync();
         Assert.DoesNotContain(variants, variant => variant.Sku == "INVALID-STOCK");

@@ -382,6 +382,16 @@ namespace Loom.Migrations
 
             modelBuilder.Entity("Loom.Models.Product", b =>
                 {
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Gender")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
@@ -415,6 +425,8 @@ namespace Loom.Migrations
                         new
                         {
                             Id = 1,
+                            Category = "jeans",
+                            Gender = "unisex",
                             ImageUrl = "https://placehold.co/300x250",
                             Name = "Джинсы",
                             Price = 3500m,
@@ -423,6 +435,8 @@ namespace Loom.Migrations
                         new
                         {
                             Id = 2,
+                            Category = "outerwear",
+                            Gender = "unisex",
                             ImageUrl = "https://placehold.co/300x250",
                             Name = "Куртка",
                             Price = 12900m,
@@ -431,6 +445,8 @@ namespace Loom.Migrations
                         new
                         {
                             Id = 3,
+                            Category = "tops",
+                            Gender = "unisex",
                             ImageUrl = "https://placehold.co/300x250",
                             Name = "Футболка",
                             Price = 1100m,
@@ -439,6 +455,8 @@ namespace Loom.Migrations
                         new
                         {
                             Id = 4,
+                            Category = "knitwear",
+                            Gender = "unisex",
                             ImageUrl = "https://placehold.co/300x250",
                             Name = "Свитер",
                             Price = 2990m,

@@ -158,12 +158,14 @@ public class ProductsAdminController : Controller
 
     [HttpPost("Create")]
     public async Task<IActionResult> Create(
-        [Bind(nameof(Product.Name), nameof(Product.Description), nameof(Product.Price), nameof(Product.Rating), nameof(Product.ImageUrl))]
+        [Bind(nameof(Product.Name), nameof(Product.Category), nameof(Product.Gender), nameof(Product.Description), nameof(Product.Price), nameof(Product.Rating), nameof(Product.ImageUrl))]
         Product product)
     {
         var input = new Product
         {
             Name = product.Name?.Trim() ?? "",
+            Category = product.Category?.Trim() ?? "",
+            Gender = product.Gender?.Trim() ?? "",
             Description = product.Description?.Trim(),
             Price = product.Price,
             Rating = product.Rating,
@@ -196,13 +198,15 @@ public class ProductsAdminController : Controller
     [HttpPost("Edit/{id:int}")]
     public async Task<IActionResult> Edit(
         int id,
-        [Bind(nameof(Product.Name), nameof(Product.Description), nameof(Product.Price), nameof(Product.Rating), nameof(Product.ImageUrl))]
+        [Bind(nameof(Product.Name), nameof(Product.Category), nameof(Product.Gender), nameof(Product.Description), nameof(Product.Price), nameof(Product.Rating), nameof(Product.ImageUrl))]
         Product input)
     {
         var product = await _db.Products.FindAsync(id);
         if (product == null) return NotFound();
 
         input.Name = input.Name?.Trim() ?? "";
+        input.Category = input.Category?.Trim() ?? "";
+        input.Gender = input.Gender?.Trim() ?? "";
         input.Description = input.Description?.Trim();
         input.ImageUrl = input.ImageUrl?.Trim() ?? "";
         if (!ValidateProduct(input))
@@ -212,6 +216,8 @@ public class ProductsAdminController : Controller
         }
 
         product.Name = input.Name.Trim();
+        product.Category = input.Category;
+        product.Gender = input.Gender;
         product.Description = input.Description;
         product.Price = input.Price;
         product.Rating = input.Rating;
@@ -462,6 +468,10 @@ public class ProductsAdminController : Controller
     {
         if (string.IsNullOrWhiteSpace(product.Name))
             ModelState.AddModelError(nameof(product.Name), "Укажите название товара.");
+        if (!ProductCatalog.Categories.Any(category => category.Code == product.Category))
+            ModelState.AddModelError(nameof(product.Category), "Выберите категорию.");
+        if (!ProductCatalog.Collections.Any(collection => collection.Code == product.Gender))
+            ModelState.AddModelError(nameof(product.Gender), "Выберите коллекцию.");
         if (!ModelState.IsValid)
             return false;
         if (!double.IsFinite(product.Rating))

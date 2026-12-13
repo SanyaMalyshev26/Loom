@@ -181,6 +181,18 @@ static async Task SeedDemoCatalogAsync(ApplicationDbContext db)
             new() { Name = "Носки укороченные базовые (3 пары)", Price = 890, Rating = 4.8, Description = "Состав: 82% хлопок, 15% полиамид, 3% эластан." }
         };
 
+        // По три модели на категорию (бельё и носки — по две).
+        var categoryCounts = new[] { ("outerwear", 3), ("jeans", 3), ("trousers", 3),
+            ("hoodies", 3), ("tops", 3), ("knitwear", 3), ("shirts", 3),
+            ("underwear", 2), ("socks", 2) };
+        var index = 0;
+        foreach (var (category, count) in categoryCounts)
+            for (var i = 0; i < count; i++)
+            {
+                catalogSeeds[index].Category = category;
+                catalogSeeds[index].Gender = i % 2 == 0 ? "men" : "women";
+                index++;
+            }
         db.Products.AddRange(catalogSeeds);
         await db.SaveChangesAsync();
 

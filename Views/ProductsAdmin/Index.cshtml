@@ -55,7 +55,7 @@
                     <tr>
                         <td><img src="@p.ImageUrl" alt="" width="50" height="50" class="rounded" style="object-fit:cover"></td>
                         <td>@p.Id</td>
-                        <td>@p.Name</td>
+                        <td>@p.Name<br><small class="text-muted">@(Loom.Models.ProductCatalog.Categories.FirstOrDefault(c => c.Code == p.Category).Name ?? "Категория не указана") · @(Loom.Models.ProductCatalog.Collections.FirstOrDefault(c => c.Code == p.Gender).Name ?? "Коллекция не указана")</small></td>
                         <td>@p.Price.ToString("C", currencyCulture)</td>
                         <td>
                             <a href="/Admin/Products/@p.Id/Variants">@p.Variants.Count вариантов</a>
